@@ -278,25 +278,25 @@ class AppLocalizationsHi extends AppLocalizations {
   String get refresh => 'रीफ्रेश';
 
   @override
-  String get myProfile => 'My Profile';
+  String get myProfile => 'मेरी प्रोफाइल';
 
   @override
-  String get monetization => 'MONETIZATION';
+  String get monetization => 'मुद्रीकरण';
 
   @override
-  String get month => 'Month';
+  String get month => 'महीना';
 
   @override
-  String get year => 'Year';
+  String get year => 'साल';
 
   @override
-  String get planBasic => 'Basic task management for individuals';
+  String get planBasic => 'व्यक्तियों के लिए बुनियादी कार्य प्रबंधन';
 
   @override
-  String get planFull => 'Full access to all advanced features';
+  String get planFull => 'सभी उन्नत सुविधाओं तक पूर्ण पहुंच';
 
   @override
-  String get planTeam => 'Team collaboration and admin tools';
+  String get planTeam => 'टीम सहयोग और व्यवस्थापक उपकरण';
 
   @override
   String streakDays(int count) {

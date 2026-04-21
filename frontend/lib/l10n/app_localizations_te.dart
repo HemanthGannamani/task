@@ -278,25 +278,25 @@ class AppLocalizationsTe extends AppLocalizations {
   String get refresh => 'రిఫ్రెష్';
 
   @override
-  String get myProfile => 'My Profile';
+  String get myProfile => 'నా ప్రొఫైల్';
 
   @override
-  String get monetization => 'MONETIZATION';
+  String get monetization => 'ధనార్జన';
 
   @override
-  String get month => 'Month';
+  String get month => 'నెల';
 
   @override
-  String get year => 'Year';
+  String get year => 'సంవత్సరం';
 
   @override
-  String get planBasic => 'Basic task management for individuals';
+  String get planBasic => 'వ్యక్తుల కోసం ప్రాథమిక పని నిర్వహణ';
 
   @override
-  String get planFull => 'Full access to all advanced features';
+  String get planFull => 'అన్ని ముందస్తు ఫీచర్‌లకు పూర్తి ప్రాప్యత';
 
   @override
-  String get planTeam => 'Team collaboration and admin tools';
+  String get planTeam => 'టీమ్ కలబరేషన్ మరియు అడ్మిన్ టూల్స్';
 
   @override
   String streakDays(int count) {

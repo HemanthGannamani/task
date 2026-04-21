@@ -1,7 +1,7 @@
 class AppConstants {
   // Replace '10.0.2.2' with your local IP if testing on a physical device
   // For Android Emulator use '10.0.2.2', for physical devices use your local IP
-  static const String localIp = '10.0.2.2'; 
+  static const String localIp = '192.168.1.9'; 
   static const String baseUrl = 'http://$localIp:5001/api/v1';
   
   // API Endpoints

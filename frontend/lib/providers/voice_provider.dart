@@ -6,6 +6,8 @@ import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/providers/time_log_provider.dart';
 import 'package:task_management_app/providers/auth_provider.dart';
 import 'package:task_management_app/providers/locale_provider.dart';
+import 'package:task_management_app/providers/attendance_provider.dart';
+import 'package:geolocator/geolocator.dart';
 
 enum VoiceState { idle, listening, processing, speaking, error }
 
@@ -173,7 +175,9 @@ class VoiceProvider extends ChangeNotifier {
 
     // Timer / Attendance
     if (_match(text, [r'punch in', r'login karein', r'punch in cheyyandi', r'attendance lagayein'])) {
-      Provider.of<AttendanceProvider>(context, listen: false).punchIn();
+      Geolocator.getCurrentPosition().then((position) {
+        Provider.of<AttendanceProvider>(context, listen: false).punchIn(position);
+      });
       speak(_tr(lang, "You have been punched in for work", "Aapka attendance lag gaya hai", "Mee attendance veyyabadindi"));
       return;
     }

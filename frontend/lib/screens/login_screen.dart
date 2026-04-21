@@ -103,19 +103,24 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
     final auth = Provider.of<AuthProvider>(context, listen: false);
     
-    final success = await auth.login(
-      phone, 
-      _nameController.text.isNotEmpty ? _nameController.text.trim() : 'Dev User', 
-      organizationName: _orgController.text.isNotEmpty ? _orgController.text.trim() : null,
-    );
-    
-    if (success) {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/dashboard');
-    } else {
-      _showError('Dev login failed. Ensure server is in Development mode and ENV is set.');
+    try {
+      final success = await auth.login(
+        phone, 
+        _nameController.text.isNotEmpty ? _nameController.text.trim() : 'Dev User', 
+        organizationName: _orgController.text.isNotEmpty ? _orgController.text.trim() : null,
+      );
+      
+      if (success) {
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/dashboard');
+      } else {
+        _showError('Dev login failed. Ensure the server is running and the user exists.');
+      }
+    } catch (e) {
+      _showError('Connection error: Unable to reach the server at ${AppConstants.localIp}. Check your firewall and Wi-Fi.');
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
-    if (mounted) setState(() => _isLoading = false);
   }
 
   void _handleVerifyOtp() async {

@@ -279,25 +279,25 @@ class AppLocalizationsTa extends AppLocalizations {
   String get refresh => 'புதுப்பி';
 
   @override
-  String get myProfile => 'My Profile';
+  String get myProfile => 'எனது சுயவிவரம்';
 
   @override
-  String get monetization => 'MONETIZATION';
+  String get monetization => 'பணமாக்குதல்';
 
   @override
-  String get month => 'Month';
+  String get month => 'மாதம்';
 
   @override
-  String get year => 'Year';
+  String get year => 'ஆண்டு';
 
   @override
-  String get planBasic => 'Basic task management for individuals';
+  String get planBasic => 'தனிநபர்களுக்கான அடிப்படை பணி மேலாண்மை';
 
   @override
-  String get planFull => 'Full access to all advanced features';
+  String get planFull => 'அனைத்து மேம்பட்ட அம்சங்களுக்கான முழு அணுகல்';
 
   @override
-  String get planTeam => 'Team collaboration and admin tools';
+  String get planTeam => 'குழு ஒத்துழைப்பு மற்றும் நிர்வாகக் கருவிகள்';
 
   @override
   String streakDays(int count) {
