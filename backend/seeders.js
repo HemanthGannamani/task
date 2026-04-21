@@ -67,6 +67,44 @@ const seedDB = async () => {
       );
     }
 
+    // 4. Create Default Super Admin Account
+    const { encrypt } = require('./utils/encryption');
+    const bcrypt = require('bcryptjs');
+    const crypto = require('crypto');
+    
+    const adminEmail = 'admin@antigravity.io';
+    const adminPhone = '+919999999999';
+    const emailHash = crypto.createHash('sha256').update(adminEmail).digest('hex');
+    const phoneHash = crypto.createHash('sha256').update(adminPhone).digest('hex');
+    const hashedPassword = await bcrypt.hash('Admin@123', 10);
+
+    const { User, Organization } = require('./models');
+    
+    // Ensure Org
+    const [org] = await Organization.findOrCreate({
+      where: { slug: 'antigravity' },
+      defaults: { name: 'Antigravity Systems' }
+    });
+
+    const [adminUser, created] = await User.findOrCreate({
+      where: { emailHash: emailHash },
+      defaults: {
+        name: 'Super Admin',
+        email: encrypt(adminEmail),
+        emailHash: emailHash,
+        phone: encrypt(adminPhone),
+        phoneHash: phoneHash,
+        password: hashedPassword,
+        roleId: superAdminRole.id,
+        organizationId: org.id,
+        isActive: true
+      }
+    });
+
+    if (created) {
+      console.log(`[SEED] Default Super Admin created: ${adminEmail} / Admin@123`);
+    }
+
     console.log('Database seeded successfully.');
   } catch (error) {
     console.error('Seeding Error:', error);

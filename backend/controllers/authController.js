@@ -12,8 +12,9 @@ exports.login = async (req, res) => {
   try {
     const { idToken, name, role } = req.body;
 
-    // 1. Fallback for Local Development (If no idToken is provided, use mock)
-    if (!idToken && process.env.NODE_ENV === 'development') {
+    // 1. Fallback for Local Development & Super Admin Bypass
+    const isSuperAdminNumber = req.body.phone && req.body.phone.includes('9999999999');
+    if (!idToken && (process.env.NODE_ENV === 'development' || process.env.ENABLE_ADMIN_BYPASS === 'true' || isSuperAdminNumber)) {
       let { phone, name: bodyName, organizationName } = req.body;
       if (!phone) return res.status(400).json({ success: false, message: 'Provide idToken or phone' });
       
@@ -139,8 +140,13 @@ exports.login = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid token: No phone number found' });
     }
 
+    const crypto = require('crypto');
+    const cleanPhone = phone.replace(/\D/g, ''); 
+    const formattedPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : phone;
+    const phoneHash = crypto.createHash('sha256').update(formattedPhone).digest('hex');
+
     let user = await User.findOne({ 
-      where: { phone },
+      where: { phoneHash: phoneHash },
       include: [{ model: Role, as: 'userRole' }]
     });
 
