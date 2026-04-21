@@ -1,0 +1,15 @@
+node_modules
+npm-debug.log
+.env
+.env.*
+data/*.sqlite
+uploads/*
+server.log
+server_error.log
+scratch
+smoke_test.js
+test_features.js
+create_admin.js
+create_db.js
+README.md
+.git
