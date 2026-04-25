@@ -119,7 +119,7 @@ class AuthProvider extends ChangeNotifier {
         Uri.parse('$_baseUrl/login'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode({'idToken': idToken, 'name': name, 'role': role ?? 'user'}),
-      );
+      ).timeout(const Duration(seconds: 10));
 
       final responseData = json.decode(response.body);
       if (response.statusCode == 200 && responseData['success']) {
@@ -175,7 +175,7 @@ class AuthProvider extends ChangeNotifier {
           'organizationName': organizationName,
           'role': organizationName != null ? 'admin' : 'employee'
         }),
-      );
+      ).timeout(const Duration(seconds: 10));
       final responseData = json.decode(response.body);
       if (response.statusCode == 200 && responseData['success']) {
         final token = responseData['token'];
@@ -187,7 +187,7 @@ class AuthProvider extends ChangeNotifier {
       return false;
     } catch (e) {
       _updateState(_state.copyWith(isLoading: false));
-      return false;
+      rethrow;
     }
   }
 
