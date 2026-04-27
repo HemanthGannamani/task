@@ -208,6 +208,8 @@ v1Router.use('/organizations', require('./routes/organizationRoutes'));
 v1Router.use('/notifications', require('./routes/notificationRoutes'));
 v1Router.use('/location', require('./routes/locationRoutes'));
 v1Router.use('/subtasks', require('./routes/subtaskRoutes'));
+v1Router.use('/workspaces', require('./routes/workspaceRoutes'));
+v1Router.use('/payments', require('./routes/paymentRoutes'));
 v1Router.use('/admin', require('./routes/adminRoutes'));
 
 const { protect, authorize } = require('./middleware/auth');
@@ -270,7 +272,7 @@ app.use((err, req, res, next) => {
   return errorResponse(res, message, status, process.env.NODE_ENV === 'development' ? err.stack : null);
 });
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 6050;
 
 // Add any model columns missing from existing SQLite tables (safe migration)
 const runSQLiteMigrations = async () => {
@@ -289,6 +291,14 @@ const runSQLiteMigrations = async () => {
       fcm_token:             { type: DataTypes.STRING,  allowNull: true },
       current_streak:        { type: DataTypes.INTEGER, defaultValue: 0 },
       total_points:          { type: DataTypes.INTEGER, defaultValue: 0 },
+      workspace_id:          { type: DataTypes.UUID,    allowNull: true },
+    },
+    workspaces: {
+      name:                  { type: DataTypes.STRING,  allowNull: false },
+      organization_id:       { type: DataTypes.UUID,    allowNull: false },
+      latitude:              { type: DataTypes.FLOAT,   allowNull: true },
+      longitude:             { type: DataTypes.FLOAT,   allowNull: true },
+      is_default:            { type: DataTypes.BOOLEAN, defaultValue: false }
     }
   };
 

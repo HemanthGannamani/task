@@ -87,6 +87,15 @@ const User = sequelize.define('User', {
       key: 'id'
     }
   },
+  workspaceId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'workspaces',
+      key: 'id'
+    },
+    field: 'workspace_id'
+  },
   password: {
     type: DataTypes.STRING,
     allowNull: true // Null for mobile users who only use Phone OTP

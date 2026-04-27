@@ -14,6 +14,7 @@ const Role = require('./Role');
 const RolePermission = require('./RolePermission');
 const Notification = require('./Notification');
 const AuditLog = require('./AuditLog');
+const Workspace = require('./Workspace');
 
 // Organization Relationships
 Organization.hasMany(User, { foreignKey: 'organization_id' });
@@ -27,6 +28,7 @@ Organization.hasMany(ActivityLog, { foreignKey: 'organization_id' });
 Organization.hasMany(Engagement, { foreignKey: 'organization_id' });
 Organization.hasMany(Subscription, { foreignKey: 'organization_id' });
 Organization.hasMany(Notification, { foreignKey: 'organization_id' });
+Organization.hasMany(Workspace, { foreignKey: 'organization_id' });
 Organization.hasMany(ActivityLog, { foreignKey: 'organization_id' });
 
 // User Relationships
@@ -86,6 +88,11 @@ Subscription.belongsTo(User, { foreignKey: 'user_id' });
 Notification.belongsTo(Organization, { foreignKey: 'organization_id' });
 Notification.belongsTo(User, { foreignKey: 'recipient_id', as: 'recipient' });
 
+// Workspace Relationships
+Workspace.belongsTo(Organization, { foreignKey: 'organization_id' });
+Workspace.hasMany(User, { foreignKey: 'workspace_id', as: 'residents' });
+User.belongsTo(Workspace, { foreignKey: 'workspace_id', as: 'workspace' });
+
 module.exports = {
   sequelize,
   User,
@@ -101,5 +108,6 @@ module.exports = {
   Permission,
   Role,
   RolePermission,
-  Notification
+  Notification,
+  Workspace
 };

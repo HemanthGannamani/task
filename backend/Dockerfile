@@ -23,9 +23,9 @@ RUN mkdir -p uploads data && chown -R appuser:appgroup /app
 
 USER appuser
 
-EXPOSE 5000
+EXPOSE 6050
 
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:5000/api || exit 1
+  CMD wget --no-verbose --tries=1 --spider http://localhost:6050/api || exit 1
 
 CMD ["node", "server.js"]
