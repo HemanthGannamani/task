@@ -32,13 +32,13 @@ const seedDB = async () => {
     if (allPerm) {
       if (superAdminRole) {
           await sequelize.query(
-            'INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
+            'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
             { replacements: [superAdminRole.id, allPerm.id] }
           );
       }
       if (adminRole) {
           await sequelize.query(
-            'INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
+            'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
             { replacements: [adminRole.id, allPerm.id] }
           );
           console.log('[SEED] Admin permissions linked.');
@@ -51,7 +51,7 @@ const seedDB = async () => {
     });
     for (const perm of managerPerms) {
       await sequelize.query(
-        'INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
+        'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
         { replacements: [managerRole.id, perm.id] }
       );
     }
@@ -62,7 +62,7 @@ const seedDB = async () => {
     });
     for (const perm of employeePerms) {
       await sequelize.query(
-        'INSERT OR IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
+        'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
         { replacements: [employeeRole.id, perm.id] }
       );
     }

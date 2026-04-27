@@ -1,8 +1,8 @@
 class AppConstants {
   // Replace '10.0.2.2' with your local IP if testing on a physical device
   // For Android Emulator use '10.0.2.2', for physical devices use your local IP
-  static const String localIp = '192.168.1.9'; 
-  static const String baseUrl = 'http://$localIp:6050/api/v1';
+  // Use your live domain for the backend
+  static const String baseUrl = 'https://taskn.hacksinfo.org/api/v1';
   
   // API Endpoints
   static const String authUrl = '$baseUrl/auth';

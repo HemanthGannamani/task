@@ -118,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
         _showError('Dev login failed. Ensure the server is running and the user exists.');
       }
     } catch (e) {
-      _showError('Connection error: Unable to reach the server at ${AppConstants.localIp}. Check your firewall and Wi-Fi.');
+      _showError('Connection error: Unable to reach the server at ${AppConstants.baseUrl}. Check your internet connection.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
