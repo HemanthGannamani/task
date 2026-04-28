@@ -15,7 +15,7 @@ class TaskRepository extends BaseRepository {
 
   async findWithDetails(id) {
     return await this.model.findByPk(id, {
-      include: ['assignee', 'creator', 'subtasks', 'TimeLogs', 'Comments']
+      include: ['assignee', 'creator', 'subtasks', 'blockingTask', 'TimeLogs', 'Comments']
     });
   }
 }

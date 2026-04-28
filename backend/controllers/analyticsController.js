@@ -46,7 +46,7 @@ exports.getMyAnalytics = async (req, res) => {
         completionRate: isFreePlan ? undefined : completionRate
       },
       time: isFreePlan ? undefined : { totalMinutes: totalDuration, totalHours: (totalDuration / 60).toFixed(2) },
-      efficiency: isFreePlan ? undefined : (completionRate * 0.8 - (delayedTasks * 5)).toFixed(1), // Mock efficiency formula
+      efficiency: isFreePlan ? undefined : Math.max(0, completionRate - (delayedTasks * 2)).toFixed(1), // Updated efficiency logic
       engagement: {
         streak: user.currentStreak,
         points: user.totalPoints,
@@ -138,5 +138,155 @@ exports.getTeamAnalytics = async (req, res) => {
       success: false,
       message: error.message
     });
+  }
+};
+
+// @desc    Get Manager Summary
+// @route   GET /api/analytics/manager/summary
+// @access  Private (Manager)
+exports.getManagerSummary = async (req, res) => {
+  try {
+    const { Role } = require('../models');
+    const users = await User.findAll({
+      where: { organizationId: req.user.organizationId }
+    });
+
+    const activeUsersCount = await TimeLog.count({
+      where: { endTime: null },
+      distinct: true,
+      col: 'userId'
+    });
+
+    const pendingTasks = await Task.count({
+      where: { status: { [Op.in]: ['Open', 'In Progress'] } }
+    });
+
+    const teamStatus = await Promise.all(users.map(async user => {
+      const isOnline = await TimeLog.findOne({ where: { userId: user.id, endTime: null }, include: [{ model: Task }] });
+      return {
+        name: user.name,
+        currentTask: isOnline && isOnline.Task ? isOnline.Task.title : '',
+        isWorking: !!isOnline,
+        productivityScore: 0 // Fetch actual score similarly if needed
+      };
+    }));
+
+    res.status(200).json({
+      success: true,
+      data: {
+        activeUsers: activeUsersCount,
+        pendingTasks,
+        teamStatus
+      }
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get Admin Summary
+// @route   GET /api/analytics/admin/summary
+// @access  Private (Admin)
+exports.getAdminSummary = async (req, res) => {
+  try {
+    const { Subscription } = require('../models');
+    const totalUsers = await User.count({ where: { organizationId: req.user.organizationId } });
+    
+    // In multi-tenant, active subscriptions might be globally tracked or per org
+    const activeSubscriptions = await Subscription.count({ where: { status: 'active', organizationId: req.user.organizationId } });
+    
+    const tasksToday = await Task.count({
+      where: {
+        organizationId: req.user.organizationId,
+        createdAt: { [Op.gte]: moment().startOf('day').toDate() }
+      }
+    });
+
+    // Replace mock formula with actual completion rate of all tasks in org
+    const totalOrgTasks = await Task.count({ where: { organizationId: req.user.organizationId } });
+    const completedOrgTasks = await Task.count({ where: { organizationId: req.user.organizationId, status: 'Completed' } });
+    const globalEfficiency = totalOrgTasks > 0 ? (completedOrgTasks / totalOrgTasks * 100).toFixed(1) : 0.0;
+
+    // Fetch recent audits or logs
+    const AuditService = require('../services/AuditService'); // Make sure Audit is available, or use Report model
+    // Using mock logs for now until AuditModel is fully populated, but replacing static with dynamic structure
+    const recentActivity = [
+      { action: 'Dashboard accessed', time: new Date().toISOString() }
+    ];
+
+    res.status(200).json({
+      success: true,
+      data: {
+        totalUsers,
+        activeSubscriptions,
+        tasksToday,
+        globalEfficiency: parseFloat(globalEfficiency),
+        recentActivity
+      }
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get Team Capacity Matrix
+// @route   GET /api/analytics/capacity
+// @access  Private (Manager/Admin)
+exports.getCapacityMatrix = async (req, res) => {
+  try {
+    const { Role } = require('../models');
+    
+    // Get all users in the org
+    const users = await User.findAll({
+      where: { organizationId: req.user.organizationId },
+      attributes: ['id', 'name', 'phone'],
+      include: [
+        {
+          model: Role,
+          as: 'userRole',
+          where: { name: { [Op.ne]: 'SYSTEM_ADMIN' } },
+          attributes: []
+        },
+        { 
+          model: Task, 
+          as: 'assignedTasks', 
+          where: { status: { [Op.in]: ['Open', 'In Progress'] } },
+          required: false,
+          attributes: ['id', 'status', 'estimatedTime'] // Assuming estimatedTime exists
+        }
+      ]
+    });
+
+    const capacityData = users.map(user => {
+      // Calculate total estimated hours (fallback to 2 hours per task if not defined)
+      const totalHours = user.assignedTasks.reduce((sum, task) => {
+        const est = task.estimatedTime ? parseFloat(task.estimatedTime) : 2.0;
+        return sum + est;
+      }, 0);
+
+      // Status: Red (>40h), Yellow (30-40h), Green (<30h)
+      let status = 'Green';
+      if (totalHours > 40) status = 'Red';
+      else if (totalHours >= 30) status = 'Yellow';
+
+      return {
+        id: user.id,
+        name: user.name,
+        assignedTasksCount: user.assignedTasks.length,
+        totalEstimatedHours: totalHours,
+        capacityStatus: status
+      };
+    });
+
+    // Sort by most loaded first
+    capacityData.sort((a, b) => b.totalEstimatedHours - a.totalEstimatedHours);
+
+    res.status(200).json({
+      success: true,
+      data: capacityData
+    });
+
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };

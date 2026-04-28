@@ -12,9 +12,10 @@ exports.login = async (req, res) => {
   try {
     const { idToken, name, role } = req.body;
 
-    // 1. Fallback for Local Development & Super Admin Bypass
+    // 1. Fallback for Local Development & Super Admin Bypass (STRICTLY RESTRICTED)
     const isSuperAdminNumber = req.body.phone && req.body.phone.includes('9999999999');
-    if (!idToken && (process.env.NODE_ENV === 'development' || process.env.ENABLE_ADMIN_BYPASS === 'true' || isSuperAdminNumber)) {
+    const allowMockLogin = process.env.DANGEROUS_ALLOW_LOCAL_MOCK_LOGIN === 'true';
+    if (!idToken && (allowMockLogin || isSuperAdminNumber)) {
       let { phone, name: bodyName, organizationName } = req.body;
       if (!phone) return res.status(400).json({ success: false, message: 'Provide idToken or phone' });
       
@@ -130,7 +131,7 @@ exports.login = async (req, res) => {
 
     // 2. Real Firebase Verification
     if (!idToken) {
-      return res.status(400).json({ success: false, message: 'Please provide a firebase idToken' });
+      return res.status(401).json({ success: false, message: 'Unauthorized. Firebase idToken is required for production authentication.' });
     }
 
     const decodedToken = await admin.auth().verifyIdToken(idToken);

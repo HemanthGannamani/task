@@ -5,6 +5,7 @@ import 'package:task_management_app/providers/auth_provider.dart';
 import 'package:task_management_app/providers/analytics_provider.dart';
 import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/l10n/app_localizations.dart';
+import 'package:task_management_app/widgets/premium_paywall_modal.dart';
 
 class ManagerDashboardScreen extends StatefulWidget {
   const ManagerDashboardScreen({super.key});
@@ -18,15 +19,26 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      Provider.of<AnalyticsProvider>(context, listen: false).fetchManagerStats();
-      Provider.of<TaskProvider>(context, listen: false).fetchTasks();
+      _fetchData();
     });
+  }
+
+  Future<void> _fetchData() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.state.subscriptionPlan == 'Free') {
+      Provider.of<AnalyticsProvider>(context, listen: false).fetchManagerStats();
+    } else {
+      await Future.wait([
+        Provider.of<AnalyticsProvider>(context, listen: false).fetchManagerStats(),
+        Provider.of<AnalyticsProvider>(context, listen: false).fetchCapacityMatrix(),
+      ]);
+    }
+    Provider.of<TaskProvider>(context, listen: false).fetchTasks();
   }
 
   @override
   Widget build(BuildContext context) {
     final analytics = Provider.of<AnalyticsProvider>(context);
-    final l10n = AppLocalizations.of(context)!;
     
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -34,8 +46,23 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         title: Text('Team Dashboard', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
+            icon: const Icon(Icons.webhook),
+            onPressed: () => Navigator.pushNamed(context, '/integrations'),
+            tooltip: 'App Integrations',
+          ),
+          IconButton(
+            icon: const Icon(Icons.folder_copy_outlined, color: Colors.blueGrey),
+            onPressed: () => Navigator.pushNamed(context, '/assets'),
+            tooltip: 'Organization Assets',
+          ),
+          IconButton(
+            icon: const Icon(Icons.psychology, color: Colors.indigo),
+            onPressed: () => Navigator.pushNamed(context, '/workload-balancing'),
+            tooltip: 'Team Intelligence',
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => analytics.fetchManagerStats(),
+            onPressed: () => _fetchData(),
           ),
         ],
       ),
@@ -64,25 +91,12 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
             ),
             const SizedBox(height: 32),
 
-            // Performance Chart Section
             Text(
-              'Team Efficiency',
+              'Team Capacity Heatmap',
               style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
-            Container(
-              height: 200,
-              width: double.infinity,
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.blueGrey[100]!),
-              ),
-              child: const Center(
-                child: Text('Chart Placeholder: Efficiency Trends'),
-              ),
-            ),
+            _buildCapacitySection(analytics),
             const SizedBox(height: 32),
 
             // Team Status List
@@ -119,6 +133,80 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
         icon: const Icon(Icons.add),
         backgroundColor: Colors.black,
       ),
+    );
+  }
+
+  Widget _buildCapacitySection(AnalyticsProvider analytics) {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.state.subscriptionPlan == 'Free') {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.amber.shade200),
+        ),
+        child: Column(
+          children: [
+            const Icon(Icons.lock_outline, size: 40, color: Colors.amber),
+            const SizedBox(height: 16),
+            const Text('Unlock Advanced Insights', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text('Upgrade to Premium to see live workload distribution and prevent team burnout.', textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () => showPremiumPaywall(context, 'Capacity Heatmap'),
+              style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
+              child: const Text('Upgrade Now'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (analytics.capacityMatrix.isEmpty) {
+      return const Center(child: Padding(
+        padding: EdgeInsets.all(20.0),
+        child: CircularProgressIndicator(),
+      ));
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: analytics.capacityMatrix.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final member = analytics.capacityMatrix[index];
+        final statusColor = member['capacityStatus'] == 'Red' 
+            ? Colors.red.shade100 
+            : (member['capacityStatus'] == 'Yellow' ? Colors.orange.shade100 : Colors.green.shade100);
+        final textColor = member['capacityStatus'] == 'Red' 
+            ? Colors.red.shade900 
+            : (member['capacityStatus'] == 'Yellow' ? Colors.orange.shade900 : Colors.green.shade900);
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: statusColor,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: textColor.withOpacity(0.3)),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(member['name'], style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: textColor)),
+              Row(
+                children: [
+                  Text('${member['assignedTasksCount']} Tasks', style: TextStyle(color: textColor, fontSize: 12)),
+                  const SizedBox(width: 12),
+                  Text('${member['totalEstimatedHours']} hrs', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: textColor)),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

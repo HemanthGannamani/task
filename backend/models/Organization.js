@@ -36,6 +36,17 @@ const Organization = sequelize.define('Organization', {
     type: DataTypes.TEXT,
     allowNull: true
   },
+  primaryColor: {
+    type: DataTypes.STRING,
+    defaultValue: '#00C853'
+  },
+  brandSettings: {
+    type: DataTypes.JSON,
+    defaultValue: {
+      showLogoInAppBar: true,
+      customFont: 'Outfit'
+    }
+  },
   settings: {
     type: DataTypes.JSON,
     defaultValue: {}

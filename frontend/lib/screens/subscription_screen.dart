@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:razorpay_flutter/razorpay_flutter.dart';
+import 'package:provider/provider.dart';
+import 'package:task_management_app/providers/auth_provider.dart';
+import 'package:task_management_app/utils/constants.dart';
 
 class SubscriptionScreen extends StatefulWidget {
   const SubscriptionScreen({super.key});
@@ -10,6 +16,23 @@ class SubscriptionScreen extends StatefulWidget {
 
 class _SubscriptionScreenState extends State<SubscriptionScreen> {
   int selectedPlanIndex = 1;
+  late Razorpay _razorpay;
+  bool _isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _razorpay = Razorpay();
+    _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
+    _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);
+    _razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, _handleExternalWallet);
+  }
+
+  @override
+  void dispose() {
+    _razorpay.clear();
+    super.dispose();
+  }
 
   final List<Map<String, dynamic>> plans = [
     {
@@ -50,23 +73,126 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
     },
   ];
 
-  void _handlePayment() {
-    // In a real implementation, you would initialize the Razorpay SDK here
-    // using razorpay_flutter package
+  Future<void> _handlePayment() async {
     final plan = plans[selectedPlanIndex];
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Processing payment for ${plan['name']}...')),
-    );
-    
-    // Mock successful payment delay
-    Future.delayed(const Duration(seconds: 2), () {
+    if (plan['name'] == 'Free') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You are already on the Free plan.')),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final token = authProvider.token;
+
+      // 1. Create order on backend
+      final orderRes = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/payments/razorpay/order'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'planId': plan['name'].toString().toLowerCase(),
+          'currency': 'INR',
+        }),
+      );
+
+      final orderData = jsonDecode(orderRes.body);
+
+      if (orderRes.statusCode != 200 || orderData['success'] == false) {
+        throw Exception(orderData['message'] ?? 'Failed to create order');
+      }
+
+      final String orderId = orderData['data']['order_id'];
+      final num amount = orderData['data']['amount'];
+
+      // 2. Open Razorpay Checkout
+      var options = {
+        'key': 'rzp_test_placeholder_key', // Replace with real key in production
+        'amount': amount,
+        'name': 'Task Management App',
+        'description': '${plan['name']} Subscription',
+        'order_id': orderId,
+        'prefill': {
+          'contact': authProvider.user?['phone'] ?? '',
+          'email': authProvider.user?['email'] ?? '',
+        },
+        'external': {
+          'wallets': ['paytm']
+        }
+      };
+
+      _razorpay.open(options);
+    } catch (e) {
       if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+        );
+      }
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _handlePaymentSuccess(PaymentSuccessResponse response) async {
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final token = authProvider.token;
+      final plan = plans[selectedPlanIndex];
+
+      final verifyRes = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/payments/razorpay/verify'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'razorpay_order_id': response.orderId,
+          'razorpay_payment_id': response.paymentId,
+          'razorpay_signature': response.signature,
+          'planId': plan['name'].toString().toLowerCase(),
+        }),
+      );
+
+      final verifyData = jsonDecode(verifyRes.body);
+      if (verifyRes.statusCode == 200 && verifyData['success'] == true) {
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Payment Successful! Subscription Activated.'), backgroundColor: Colors.green),
         );
         Navigator.pop(context);
+      } else {
+        throw Exception(verifyData['message'] ?? 'Payment verification failed');
       }
-    });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  void _handlePaymentError(PaymentFailureResponse response) {
+    if (mounted) {
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment Failed: ${response.message}'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  void _handleExternalWallet(ExternalWalletResponse response) {
+    if (mounted) {
+      setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('External Wallet Selected: ${response.walletName}')),
+      );
+    }
   }
 
   @override
@@ -120,14 +246,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           width: double.infinity,
           height: 56,
           child: ElevatedButton(
-            onPressed: _handlePayment,
+            onPressed: _isLoading ? null : _handlePayment,
             style: ElevatedButton.styleFrom(
               backgroundColor: plans[selectedPlanIndex]['color'],
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
-            child: Text(
+            child: _isLoading
+                ? const SizedBox(height: 24, width: 24, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                : Text(
               'Continue with ${plans[selectedPlanIndex]['name']}',
               style: GoogleFonts.outfit(
                 fontSize: 18,

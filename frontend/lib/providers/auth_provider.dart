@@ -25,6 +25,8 @@ class AuthState {
     return 'employee';
   }
 
+  String get subscriptionPlan => user?['subscriptionPlan'] ?? 'Free';
+
   static String _normalizeRole(String raw) {
     final r = raw.toLowerCase();
     if (r.contains('super')) return 'super_admin';

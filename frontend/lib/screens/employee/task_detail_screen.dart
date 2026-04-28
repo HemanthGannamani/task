@@ -4,6 +4,15 @@ import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/providers/comment_provider.dart';
 import 'package:task_management_app/providers/subtask_provider.dart';
 import 'package:task_management_app/providers/voice_provider.dart';
+import 'package:task_management_app/screens/chat/task_chat_widget.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:task_management_app/providers/auth_provider.dart';
+import 'package:task_management_app/utils/constants.dart';
+import 'package:animate_do/animate_do.dart';
+import 'package:flutter/services.dart';
+import 'package:task_management_app/widgets/premium_paywall_modal.dart';
+import 'package:task_management_app/screens/invoice_preview_screen.dart';
 
 class TaskDetailScreen extends StatefulWidget {
   final Map<String, dynamic> task;
@@ -42,8 +51,73 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         .updateTaskStatus(widget.task['id'], 'Completed');
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Task completed!')));
+      await _evaluateBadges();
       Navigator.pop(context);
     }
+  }
+
+  Future<void> _evaluateBadges() async {
+    try {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/engagement/badges/evaluate'),
+        headers: {'Authorization': 'Bearer $token'}
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['newBadges'] != null && (data['newBadges'] as List).isNotEmpty) {
+          final badges = List<String>.from(data['newBadges']);
+          if (mounted) _showBadgeCelebration(badges.first);
+        }
+      }
+    } catch (e) {
+      debugPrint('Error evaluating badges: $e');
+    }
+  }
+
+  void _showBadgeCelebration(String badgeName) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) {
+        return Center(
+          child: ZoomIn(
+            child: Material(
+              color: Colors.transparent,
+              child: Container(
+                padding: const EdgeInsets.all(32),
+                margin: const EdgeInsets.symmetric(horizontal: 40),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [BoxShadow(color: Colors.amber.withOpacity(0.5), blurRadius: 40, spreadRadius: 10)],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text('🎉', style: TextStyle(fontSize: 64)),
+                    const SizedBox(height: 16),
+                    Text('New Badge Unlocked!', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.amber.shade800)),
+                    const SizedBox(height: 8),
+                    Text(badgeName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.amber.shade600),
+                      onPressed: () {
+                        Navigator.pop(context); // close dialog
+                        Navigator.pop(context); // close task details
+                      },
+                      child: const Text('Awesome!', style: TextStyle(color: Colors.white)),
+                    )
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    );
   }
 
   void _voiceCommentPrompt() {
@@ -97,7 +171,8 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.share_outlined),
-            onPressed: () {},
+            onPressed: () => _generateShareLink(),
+            tooltip: 'Share with Client',
           ),
         ],
       ),
@@ -110,6 +185,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             const SizedBox(height: 20),
             Text(widget.task['title'] ?? 'No Title', 
               style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
+            const SizedBox(height: 12),
+            _buildSlaBanner(),
+            _buildDependencyBanner(),
             const SizedBox(height: 12),
             Text(widget.task['description'] ?? 'No description provided.', 
               style: TextStyle(color: Colors.grey[700], fontSize: 16, height: 1.6)),
@@ -138,6 +216,9 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
             const Text('Communication', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
             _buildCommentSection(),
+            const SizedBox(height: 20),
+            if (Provider.of<AuthProvider>(context, listen: false).role != 'employee' && widget.task['status'] == 'Completed')
+              _buildInvoiceButton(),
             const SizedBox(height: 40),
           ],
         ),
@@ -171,6 +252,168 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
     );
   }
 
+  Widget _buildDependencyBanner() {
+    if (widget.task['blockingTask'] == null) return const SizedBox.shrink();
+    
+    final blockingTask = widget.task['blockingTask'];
+    if (blockingTask['status'] == 'Completed') return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12.0),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.red.shade200)),
+        child: Row(
+          children: [
+            Icon(Icons.block, color: Colors.red.shade700),
+            const SizedBox(width: 12),
+            Expanded(child: Text('Blocked by: ${blockingTask['title']}', style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.bold))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _generateShareLink() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.state.subscriptionPlan == 'Free') {
+      showPremiumPaywall(context, 'Client Portals');
+      return;
+    }
+
+    try {
+      final token = auth.token;
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/tasks/${widget.task['id']}/share'),
+        headers: {'Authorization': 'Bearer $token'}
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final shareToken = data['data']['shareToken'];
+        
+        // Mock Public Portal URL
+        final publicUrl = 'https://taskn.app/public/task/$shareToken';
+        
+        await Clipboard.setData(ClipboardData(text: publicUrl));
+        
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Public link copied to clipboard!'),
+              backgroundColor: Colors.green,
+            )
+          );
+        }
+      } else {
+        throw Exception('Failed to generate link');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Error generating public link')),
+        );
+      }
+    }
+  }
+
+  Widget _buildInvoiceButton() {
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton.icon(
+        onPressed: _handleGenerateInvoice,
+        icon: const Icon(Icons.receipt_outlined),
+        label: const Text('Generate Invoice'),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.blueGrey[900],
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleGenerateInvoice() async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    if (auth.state.subscriptionPlan != 'Business') {
+      showPremiumPaywall(context, 'Automated Invoicing');
+      return;
+    }
+
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/invoices/generate/${widget.task['id']}'),
+        headers: {'Authorization': 'Bearer ${auth.token}'}
+      );
+
+      if (response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        if (mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => InvoicePreviewScreen(invoice: data['data']))
+          );
+        }
+      } else {
+        throw Exception('Failed to generate invoice');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Error generating invoice')));
+      }
+    }
+  }
+
+  Widget _buildSlaBanner() {
+    final dueDateStr = widget.task['due_date'] ?? widget.task['dueDate'];
+    final status = widget.task['status'];
+    final priority = widget.task['priority'] ?? 'Low';
+    
+    if (dueDateStr == null || status == 'Completed' || status == 'Archived' || priority == 'Low') {
+      return const SizedBox.shrink();
+    }
+
+    try {
+      final dueDate = DateTime.parse(dueDateStr);
+      final now = DateTime.now();
+      final diff = dueDate.difference(now);
+      
+      if (diff.isNegative) {
+        // SLA Breached
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: Colors.red.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.red.shade200)),
+          child: Row(
+            children: [
+              Icon(Icons.warning_amber_rounded, color: Colors.red.shade700),
+              const SizedBox(width: 12),
+              Expanded(child: Text('SLA Breached by ${diff.abs().inHours} hours!', style: TextStyle(color: Colors.red.shade900, fontWeight: FontWeight.bold))),
+            ],
+          ),
+        );
+      } else if (diff.inHours <= 24) {
+        // At Risk
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.orange.shade200)),
+          child: Row(
+            children: [
+              Icon(Icons.timer, color: Colors.orange.shade700),
+              const SizedBox(width: 12),
+              Expanded(child: Text('SLA Risk: Due in ${diff.inHours}h ${diff.inMinutes % 60}m', style: TextStyle(color: Colors.orange.shade900, fontWeight: FontWeight.bold))),
+            ],
+          ),
+        );
+      }
+    } catch (_) {}
+    
+    return const SizedBox.shrink();
+  }
+
   Widget _buildInfoCard(IconData icon, String label, String value, Color color) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -197,12 +440,14 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   Widget _buildActionButtons(BuildContext context) {
     final status = widget.task['status'];
     final isCompleted = status == 'Completed';
+    final blockingTask = widget.task['blockingTask'];
+    final isBlocked = blockingTask != null && blockingTask['status'] != 'Completed';
 
     return Row(
       children: [
         Expanded(
           child: ElevatedButton.icon(
-            onPressed: isCompleted ? null : () => Navigator.pushNamed(context, '/timer', arguments: widget.task),
+            onPressed: (isCompleted || isBlocked) ? null : () => Navigator.pushNamed(context, '/timer', arguments: widget.task),
             icon: const Icon(Icons.timer_outlined),
             label: const Text('Track Time'),
             style: ElevatedButton.styleFrom(
@@ -217,7 +462,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
         const SizedBox(width: 12),
         Expanded(
           child: OutlinedButton.icon(
-            onPressed: isCompleted ? null : () async {
+            onPressed: (isCompleted || isBlocked) ? null : () async {
               final messenger = ScaffoldMessenger.of(context);
               final navigator = Navigator.of(context);
               final success = await Provider.of<TaskProvider>(context, listen: false)
@@ -226,7 +471,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
                 messenger.showSnackBar(
                   const SnackBar(content: Text('Task marked as completed! Points awarded.')),
                 );
-                navigator.pop();
+                await _evaluateBadges();
               }
             },
             icon: Icon(isCompleted ? Icons.check_circle : Icons.check_circle_outline),
@@ -313,74 +558,20 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
   }
 
   Widget _buildCommentSection() {
-    return Column(
-      children: [
-        // Add Comment Box
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(color: Colors.black.withValues(alpha: 0.02), blurRadius: 10, offset: const Offset(0, 4)),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _commentController,
-                  decoration: const InputDecoration(
-                    hintText: 'Add a comment...',
-                    border: InputBorder.none,
-                    hintStyle: TextStyle(fontSize: 14),
-                  ),
-                ),
-              ),
-              if (_isSubmittingComment)
-                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                IconButton(
-                  icon: const Icon(Icons.send_rounded, color: Color(0xFF00C853)),
-                  onPressed: _handleAddComment,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        
-        // Comments List
-        Consumer<CommentProvider>(
-          builder: (context, provider, child) {
-            final comments = provider.getComments(widget.task['id'].toString());
-            if (provider.isLoading && comments.isEmpty) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (comments.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Text('No comments yet. Be the first to chime in!', 
-                  style: TextStyle(color: Colors.grey[400], fontStyle: FontStyle.italic)),
-              );
-            }
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: comments.length,
-              itemBuilder: (context, index) {
-                final comment = comments[index];
-                return _buildCommentItem(
-                  comment['User']?['name'] ?? 'User',
-                  comment['comment'] ?? '',
-                  comment['createdAt'] != null 
-                      ? _formatDate(comment['createdAt']) 
-                      : 'Just now',
-                );
-              },
-            );
-          },
-        ),
-      ],
+    return Container(
+      height: 500,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.withOpacity(0.2)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: TaskChatWidget(taskId: widget.task['id']),
+      ),
     );
   }
 

@@ -7,10 +7,19 @@ const { Subscription, User } = require('../models');
 // @access  Private
 exports.createRazorpayOrder = async (req, res) => {
   try {
-    const { amount, currency } = req.body;
+    const { planId, currency } = req.body;
     
-    // Default amount for testing if not provided
-    const finalAmount = amount || 100; 
+    // Define subscription plans catalogue (in production, this should ideally be in DB)
+    const plans = {
+      'premium': { amount: 999 },
+      'business': { amount: 4999 }
+    };
+
+    if (!planId || !plans[planId.toLowerCase()]) {
+      return errorResponse(res, 'Invalid or missing plan ID', 400);
+    }
+    
+    const finalAmount = plans[planId.toLowerCase()].amount;
     
     const order = await createOrder(finalAmount, currency || 'INR');
     
@@ -37,8 +46,14 @@ exports.verifyRazorpayPayment = async (req, res) => {
       return errorResponse(res, 'Invalid payment signature', 400);
     }
 
-    // Determine plan from amount (mock logic, ideally passed via req.body or retrieved via order metadata)
-    const { planName = 'Premium' } = req.body;
+    const { planId = 'premium' } = req.body;
+    const plans = {
+      'premium': { name: 'Premium', amount: 999 },
+      'business': { name: 'Business', amount: 4999 }
+    };
+    
+    const plan = plans[planId.toLowerCase()] || plans['premium'];
+    const planName = plan.name;
     
     // Update or create subscription
     const user = await User.findByPk(req.user.id);
@@ -58,11 +73,45 @@ exports.verifyRazorpayPayment = async (req, res) => {
       startDate: new Date(),
       endDate: endDate,
       paymentId: razorpay_payment_id,
-      amount: req.body.amount || 0
+      amount: plan.amount
     });
     
     return successResponse(res, null, 'Payment verified successfully and subscription activated');
   } catch (error) {
     return errorResponse(res, error.message);
+  }
+};
+
+// @desc    Razorpay Webhook for async payment processing
+// @route   POST /api/payments/razorpay/webhook
+// @access  Public
+exports.razorpayWebhook = async (req, res) => {
+  try {
+    const crypto = require('crypto');
+    const secret = process.env.RAZORPAY_WEBHOOK_SECRET || 'test_webhook_secret';
+    
+    // Verify Webhook Signature
+    const shasum = crypto.createHmac('sha256', secret);
+    shasum.update(JSON.stringify(req.body));
+    const digest = shasum.digest('hex');
+
+    if (digest !== req.headers['x-razorpay-signature']) {
+      return res.status(400).json({ status: 'ignored', message: 'Invalid signature' });
+    }
+
+    const event = req.body.event;
+
+    if (event === 'payment.captured') {
+      const paymentEntity = req.body.payload.payment.entity;
+      // In a real scenario, you'd lookup the order metadata to find the user and plan.
+      console.log(`[WEBHOOK] Payment captured successfully: ${paymentEntity.id}`);
+      // Perform DB updates here if necessary or handle in verify route
+    }
+
+    // Always return 200 OK to Razorpay so it stops retrying
+    return res.status(200).json({ status: 'ok' });
+  } catch (error) {
+    console.error('Webhook Error:', error);
+    return res.status(500).json({ status: 'error', message: error.message });
   }
 };

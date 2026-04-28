@@ -51,7 +51,37 @@ class EmailService {
    * Send Account Recovery Information
    */
   async sendRecoveryEmail(email, link) {
-    // Implementation for password reset or MFA recovery
+    if (!process.env.SENDGRID_API_KEY) {
+      logger.warn(`[MOCK EMAIL] Recovery Link for ${email}: ${link}`);
+      return;
+    }
+
+    const msg = {
+      to: email,
+      from: process.env.EMAIL_FROM || 'security@antigravity.io',
+      subject: 'Account Recovery Request',
+      text: `Click this link to recover your account: ${link}. This link expires in 30 minutes.`,
+      html: `
+        <div style="font-family: sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
+          <h2 style="color: #2563eb;">Account Recovery</h2>
+          <p>We received a request to recover your account. Click the button below to proceed:</p>
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${link}" style="background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Recover Account</a>
+          </div>
+          <p style="color: #6b7280; font-size: 14px;">
+            If you did not request this, you can safely ignore this email.
+          </p>
+        </div>
+      `,
+    };
+
+    try {
+      await sgMail.send(msg);
+      logger.info(`Recovery email sent to ${email}`);
+    } catch (error) {
+      logger.error(`SendGrid Error (Recovery): ${error.message}`);
+      throw new Error('Failed to send recovery email');
+    }
   }
 }
 

@@ -18,8 +18,14 @@ import 'package:task_management_app/providers/comment_provider.dart';
 import 'package:task_management_app/providers/subtask_provider.dart';
 import 'package:task_management_app/providers/analytics_provider.dart';
 import 'package:task_management_app/providers/voice_provider.dart';
+import 'package:task_management_app/providers/theme_provider.dart';
+import 'package:task_management_app/providers/branding_provider.dart';
+import 'package:task_management_app/providers/habit_provider.dart';
+import 'package:task_management_app/providers/presence_provider.dart';
+import 'package:task_management_app/services/offline_cache_service.dart';
 import 'package:task_management_app/services/socket_service.dart';
 import 'package:task_management_app/screens/login_screen.dart';
+import 'package:task_management_app/screens/onboarding_screen.dart';
 import 'package:task_management_app/navigation/navigation_wrapper.dart';
 import 'package:task_management_app/screens/profile_settings_screen.dart';
 import 'package:task_management_app/screens/notification_screen.dart';
@@ -32,9 +38,24 @@ import 'package:task_management_app/screens/employee/create_task_screen.dart';
 import 'package:task_management_app/screens/employee/leaderboard_screen.dart';
 import 'package:task_management_app/screens/employee/task_detail_screen.dart';
 import 'package:task_management_app/screens/employee/timer_screen.dart';
+import 'package:task_management_app/screens/employee/kanban_board_screen.dart';
+import 'package:task_management_app/screens/admin/integrations_screen.dart';
+import 'package:task_management_app/screens/admin/insights_screen.dart';
+import 'package:task_management_app/screens/admin/audit_log_screen.dart';
+import 'package:task_management_app/screens/personal/habit_screen.dart';
+import 'package:task_management_app/screens/personal/focus_mode_screen.dart';
+import 'package:task_management_app/screens/personal/daily_briefing_screen.dart';
+import 'package:task_management_app/screens/personal/smart_schedule_screen.dart';
+import 'package:task_management_app/screens/personal/growth_lab_screen.dart';
+import 'package:task_management_app/screens/personal/knowledge_hub_screen.dart';
+import 'package:task_management_app/screens/personal/reward_shop_screen.dart';
+import 'package:task_management_app/screens/manager/workload_analytics_screen.dart';
+import 'package:task_management_app/screens/manager/asset_gallery_screen.dart';
+import 'package:task_management_app/screens/public/public_task_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await OfflineCacheService.init();
   
   try {
     await Firebase.initializeApp(
@@ -92,6 +113,13 @@ void main() async {
             update: (_, auth, sub) => sub!..updateToken(auth.token),
           ),
           ChangeNotifierProvider(create: (_) => VoiceProvider()..init()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider()),
+          ChangeNotifierProxyProvider<AuthProvider, HabitProvider>(
+            create: (_) => HabitProvider(),
+            update: (_, auth, habit) => habit!..updateToken(auth.token),
+          ),
+          ChangeNotifierProvider(create: (_) => BrandingProvider()),
+          ChangeNotifierProvider(create: (_) => PresenceProvider()..init()),
         ],
         child: const MyApp(),
       ),
@@ -133,9 +161,11 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = Provider.of<AuthProvider>(context).state;
     final locale = Provider.of<LocaleProvider>(context).locale;
+    final themeProvider = Provider.of<ThemeProvider>(context);
+    final branding = Provider.of<BrandingProvider>(context);
 
     return MaterialApp(
-      title: 'Task Manager',
+      title: 'Antigravity Task Manager',
       locale: locale,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -151,11 +181,20 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF00C853), // Indian vibrant green
-          secondary: const Color(0xFF25D366), // WhatsApp Green
+          seedColor: branding.primaryColor,
+          primary: branding.primaryColor,
         ),
         textTheme: GoogleFonts.outfitTextTheme(),
       ),
+      darkTheme: ThemeData.dark(useMaterial3: true).copyWith(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: branding.primaryColor,
+          brightness: Brightness.dark,
+          primary: branding.primaryColor,
+        ),
+        textTheme: GoogleFonts.outfitTextTheme(ThemeData.dark().textTheme),
+      ),
+      themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: auth.isAuthenticated 
             ? const NavigationWrapper() 
             : const LoginScreen(),
@@ -171,20 +210,41 @@ class MyApp extends StatelessWidget {
           }
           return MaterialPageRoute(builder: (_) => TimerScreen(task: task));
         }
+        if (settings.name != null && settings.name!.startsWith('/public/task/')) {
+          final token = settings.name!.split('/').last;
+          return MaterialPageRoute(builder: (_) => PublicTaskScreen(shareToken: token));
+        }
         return null;
       },
       routes: {
+        '/': (context) => const OnboardingScreen(),
         '/login': (context) => const LoginScreen(),
         '/dashboard': (context) => const NavigationWrapper(),
         '/profile': (context) => const ProfileSettingsScreen(),
         '/notifications': (context) => const NotificationScreen(),
         '/manager-dash': (context) => const ManagerDashboardScreen(),
         '/admin-dash': (context) => const AdminDashboardScreen(),
+        '/team-chat': (context) => const TeamChatScreen(),
+        '/notifications': (context) => const NotificationScreen(),
+        '/notification-settings': (context) => const NotificationSettingsScreen(),
         '/report-submission': (context) => const ReportSubmissionScreen(),
         '/subscriptions': (context) => const SubscriptionScreen(),
         '/compliance': (context) => const ComplianceScreen(),
         '/create-task': (context) => const CreateTaskScreen(),
         '/leaderboard': (context) => const LeaderboardScreen(),
+        '/kanban': (context) => const KanbanBoardScreen(),
+        '/integrations': (context) => const IntegrationsScreen(),
+        '/insights': (context) => const InsightsScreen(),
+        '/audit-logs': (context) => const AuditLogScreen(),
+        '/workload-balancing': (context) => const WorkloadAnalyticsScreen(),
+        '/assets': (context) => const AssetGalleryScreen(),
+        '/habits': (context) => const HabitScreen(),
+        '/focus': (context) => const FocusModeScreen(),
+        '/daily-briefing': (context) => const DailyBriefingScreen(),
+        '/smart-schedule': (context) => const SmartScheduleScreen(),
+        '/growth-lab': (context) => const GrowthLabScreen(),
+        '/knowledge-hub': (context) => const KnowledgeHubScreen(),
+        '/shop': (context) => const RewardShopScreen(),
       },
       debugShowCheckedModeBanner: false,
     );

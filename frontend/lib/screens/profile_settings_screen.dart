@@ -4,6 +4,7 @@ import 'package:task_management_app/l10n/app_localizations.dart';
 import 'package:task_management_app/providers/auth_provider.dart';
 import 'package:task_management_app/providers/engagement_provider.dart';
 import 'package:task_management_app/providers/locale_provider.dart';
+import 'package:task_management_app/providers/theme_provider.dart';
 
 class ProfileSettingsScreen extends StatefulWidget {
   const ProfileSettingsScreen({super.key});
@@ -52,6 +53,7 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
     final authProvider = Provider.of<AuthProvider>(context);
     final engagement = Provider.of<EngagementProvider>(context);
     final localeProvider = Provider.of<LocaleProvider>(context);
+    final themeProvider = Provider.of<ThemeProvider>(context);
     final l10n = AppLocalizations.of(context)!;
     final user = authProvider.user;
 
@@ -88,7 +90,13 @@ class _ProfileSettingsScreenState extends State<ProfileSettingsScreen> {
               const SizedBox(height: 24),
               _buildSection(l10n.settings, [
                 _buildSettingTile(Icons.language, l10n.language, _buildLanguageDropdown(localeProvider)),
+                _buildSettingTile(Icons.dark_mode_outlined, 'Dark Mode', Switch(
+                  value: themeProvider.isDarkMode,
+                  onChanged: (_) => themeProvider.toggleTheme(),
+                  activeColor: const Color(0xFF00C853),
+                )),
                 _buildSettingTile(Icons.card_membership, l10n.subscription, const Icon(Icons.chevron_right, size: 20), onTap: () => Navigator.pushNamed(context, '/subscriptions')),
+                _buildSettingTile(Icons.notifications_outlined, 'Notifications', const Icon(Icons.chevron_right, size: 20), onTap: () => Navigator.pushNamed(context, '/notification-settings')),
               ]),
               const SizedBox(height: 24),
               _buildSection('App Info', [

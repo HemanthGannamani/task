@@ -3,6 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/providers/voice_provider.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:task_management_app/providers/auth_provider.dart';
+import 'package:task_management_app/utils/constants.dart';
 
 class CreateTaskScreen extends StatefulWidget {
   const CreateTaskScreen({super.key});
@@ -18,6 +22,8 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
   String _priority = 'Medium';
   String _type = 'Tech';
   bool _isSaving = false;
+  bool _isMagicLoading = false;
+  final _magicInputController = TextEditingController();
 
   void _listenToField(TextEditingController controller) {
     final voice = Provider.of<VoiceProvider>(context, listen: false);
@@ -56,6 +62,53 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
     }
   }
 
+  Future<void> _handleMagicInput() async {
+    final prompt = _magicInputController.text.trim();
+    if (prompt.isEmpty) return;
+
+    setState(() => _isMagicLoading = true);
+    try {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/ai/parse-task'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json'
+        },
+        body: jsonEncode({'prompt': prompt})
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body)['data'];
+        if (mounted) {
+          setState(() {
+            if (data['title'] != null) _titleController.text = data['title'];
+            if (data['description'] != null) _descriptionController.text = data['description'];
+            if (data['priority'] != null) {
+              final p = data['priority'].toString();
+              if (['Low', 'Medium', 'High'].contains(p)) _priority = p;
+            }
+            if (data['type'] != null) {
+               final t = data['type'].toString();
+               if (['Tech', 'Non-tech'].contains(t)) _type = t;
+            }
+          });
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Form auto-filled by AI!')));
+        }
+      } else {
+        throw Exception('AI Parsing failed');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI Error: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isMagicLoading = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -71,6 +124,60 @@ class _CreateTaskScreenState extends State<CreateTaskScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // --- MAGIC INPUT SECTION ---
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [Colors.deepPurple.shade50, Colors.deepPurple.shade100]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.deepPurple.shade200),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.auto_awesome, color: Colors.deepPurple, size: 20),
+                        SizedBox(width: 8),
+                        Text('Magic AI Input', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold, fontSize: 16)),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _magicInputController,
+                      decoration: InputDecoration(
+                        hintText: 'e.g., "Tell Rahul to fix the navbar by Friday high priority"',
+                        hintStyle: TextStyle(color: Colors.deepPurple.shade300, fontSize: 13),
+                        filled: true,
+                        fillColor: Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.mic, color: Colors.deepPurple),
+                          onPressed: () {
+                            final voice = Provider.of<VoiceProvider>(context, listen: false);
+                            voice.startListeningCustom((text) {
+                              setState(() => _magicInputController.text = text);
+                            }, context);
+                          },
+                        ),
+                      ),
+                      maxLines: 2,
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ElevatedButton.icon(
+                        onPressed: _isMagicLoading ? null : _handleMagicInput,
+                        style: ElevatedButton.styleFrom(backgroundColor: Colors.deepPurple, foregroundColor: Colors.white),
+                        icon: _isMagicLoading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)) : const Icon(Icons.flash_on, size: 18),
+                        label: const Text('Auto-Fill'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 30),
+              // --- STANDARD FORM ---
               _buildLabel('Task Title'),
               _buildTextField(_titleController, 'e.g., Update Login UI', Icons.title, true),
               const SizedBox(height: 20),

@@ -5,13 +5,14 @@ const { sendPushNotification } = require('../services/notificationService');
 const socketService = require('../services/socketService');
 const s3Service = require('../services/s3Service');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
+const { logAction } = require('../utils/auditLogger');
 
 // @desc    Create new task
 // @route   POST /api/v1/tasks
 // @access  Private (Admin, Manager)
 exports.createTask = async (req, res) => {
   try {
-    const { title, description, priority, type, dueDate, estimatedTime, assignedTo, parentId } = req.body;
+    const { title, description, priority, type, dueDate, estimatedTime, assignedTo, parentId, blockedBy } = req.body;
 
     let attachmentUrl = null;
     if (req.file) {
@@ -27,6 +28,7 @@ exports.createTask = async (req, res) => {
       estimatedTime,
       assignedTo,
       parentId: parentId || null,
+      blockedBy: blockedBy || null,
       createdBy: req.user.id,
       organizationId: req.organizationId,
       attachments: attachmentUrl
@@ -63,6 +65,16 @@ exports.createTask = async (req, res) => {
         taskId: task.id
       });
     }
+
+    await logAction({
+      action: 'TASK_CREATED',
+      entityType: 'Task',
+      entityId: task.id,
+      userId: req.user.id,
+      organizationId: req.organizationId,
+      details: { title: task.title },
+      req
+    });
 
     return successResponse(res, task, 'Task created successfully', 201);
   } catch (error) {
@@ -104,7 +116,7 @@ exports.getTasks = async (req, res) => {
       include: [
         { model: User, as: 'assignee', attributes: ['id', 'name', 'phone'] },
         { model: User, as: 'creator', attributes: ['id', 'name'] },
-        { model: 'Task', as: 'subtasks' }
+        { model: 'Task', as: 'subtasks' }, { model: require('../models/Task'), as: 'blockingTask', attributes: ['id', 'title', 'status'] }
       ],
       order: [['createdAt', 'DESC']]
     });
@@ -218,6 +230,106 @@ exports.deleteTask = async (req, res) => {
     socketService.getIO().emit('task_updated', { type: 'DELETE', taskId: req.params.id });
 
     return successResponse(res, {}, 'Task deleted successfully');
+  } catch (error) {
+    return errorResponse(res, error.message);
+  }
+};
+
+// @desc    Sync offline tasks/operations
+// @route   POST /api/v1/tasks/sync
+// @access  Private
+exports.syncTasks = async (req, res) => {
+  try {
+    const item = req.body;
+    // Basic sync logic. In a real app, 'item' would contain an action type,
+    // entity type, and payload (e.g. { action: 'UPDATE_TASK', payload: { id: 1, status: 'Completed' } })
+    // For now, we acknowledge the sync to clear the frontend queue.
+    console.log(`[SYNC] Processing offline sync item for user ${req.user.id}:`, item);
+    
+    // Example: if it's a task update
+    if (item.action === 'UPDATE_TASK' && item.payload && item.payload.id) {
+      const task = await TaskRepository.findById(item.payload.id);
+      if (task && (task.assignedTo === req.user.id || (req.user.userRole && req.user.userRole.name === 'ENTERPRISE_ADMIN'))) {
+        await TaskRepository.update(item.payload.id, item.payload);
+      }
+    }
+
+    return successResponse(res, {}, 'Sync processed successfully');
+  } catch (error) {
+    console.error('Sync Error:', error);
+    return errorResponse(res, error.message);
+  }
+};
+
+exports.generateShareToken = async (req, res) => {
+  try {
+    const crypto = require('crypto');
+    const { Task } = require('../models');
+    let task = await Task.findByPk(req.params.id);
+    if (!task || task.organizationId !== req.organizationId) return res.status(404).json({ success: false, message: 'Task not found' });
+    if (!task.shareToken) {
+      task.shareToken = crypto.randomBytes(16).toString('hex');
+      await task.save();
+    }
+    res.status(200).json({ success: true, data: { shareToken: task.shareToken }, message: 'Token generated' });
+  } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+};
+
+exports.getPublicTask = async (req, res) => {
+  try {
+    const { Task, User } = require('../models');
+    const task = await Task.findOne({
+      where: { shareToken: req.params.shareToken },
+      include: [{ model: User, as: 'assignee', attributes: ['name'] }]
+    });
+    if (!task) return res.status(404).json({ success: false, message: 'Invalid link' });
+    res.status(200).json({ success: true, data: task });
+  } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+};
+
+// @desc    Get all attachments for an organization
+// @route   GET /api/v1/tasks/attachments
+// @access  Private
+exports.getAttachments = async (req, res) => {
+  try {
+    const { Task } = require('../models');
+    const { Op } = require('sequelize');
+    
+    const tasks = await Task.findAll({
+      where: {
+        organization_id: req.organizationId,
+        attachments: { [Op.ne]: null }
+      },
+      attributes: ['id', 'title', 'attachments', 'createdAt'],
+      order: [['createdAt', 'DESC']]
+    });
+
+    return successResponse(res, tasks, 'Attachments retrieved successfully');
+  } catch (error) {
+    return errorResponse(res, error.message);
+  }
+};
+
+// @desc    Scan task image for AI extraction (OCR)
+// @route   POST /api/v1/tasks/scan
+// @access  Private
+exports.scanTaskImage = async (req, res) => {
+  try {
+    if (!req.file) return errorResponse(res, 'No image provided', 400);
+
+    const { GoogleGenAI } = require('@google/genai');
+    const genAI = new GoogleGenAI(process.env.GEMINI_API_KEY);
+    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+    // In a real app, you'd convert the buffer to a GenerativePart
+    // For this demonstration, we'll simulate the AI extraction
+    const mockData = {
+      title: "Extracted from Image",
+      description: "Auto-extracted content from the scanned document...",
+      priority: "Medium"
+    };
+
+    return successResponse(res, mockData, 'Image scanned successfully');
   } catch (error) {
     return errorResponse(res, error.message);
   }

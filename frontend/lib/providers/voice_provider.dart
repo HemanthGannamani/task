@@ -110,10 +110,19 @@ class VoiceProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> speak(String text, {String? locale}) async {
+  Future<void> speak(String text, {String? locale, BuildContext? context}) async {
     _state = VoiceState.speaking;
     notifyListeners();
-    if (locale != null) await _tts.setLanguage(locale);
+
+    String ttsLocale = locale ?? "en-IN";
+    if (context != null) {
+      final localeProvider = Provider.of<LocaleProvider>(context, listen: false);
+      final lang = localeProvider.locale?.languageCode ?? 'en';
+      if (lang == 'hi') ttsLocale = "hi-IN";
+      if (lang == 'te') ttsLocale = "te-IN";
+    }
+
+    await _tts.setLanguage(ttsLocale);
     await _tts.speak(text);
     _state = VoiceState.idle;
     notifyListeners();
@@ -280,10 +289,58 @@ class VoiceProvider extends ChangeNotifier {
       return;
     }
 
-    // Default: Not recognized
-    _state = VoiceState.idle;
-    _statusMessage = _tr(lang, "Command not recognized. Try saying 'Go to dashboard' or 'Punch in'.", "Samajh nahi aaya. 'Dashboard jayein' ya 'Punch in' bolein.", "Arthama kaledu. 'Dashboard ku vellandi' leda 'Punch in cheyyandi' ani cheppandi.");
-    notifyListeners();
+    // Default: AI Fallback for fully automated natural language understanding
+    _callBackendVoiceAI(context, text);
+  }
+
+  Future<void> _callBackendVoiceAI(BuildContext context, String text) async {
+    final auth = Provider.of<AuthProvider>(context, listen: false);
+    final taskProvider = Provider.of<TaskProvider>(context, listen: false);
+    
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/voice/process'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ${auth.token}'
+        },
+        body: jsonEncode({'text': text})
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body)['data'];
+        final params = data['params'] ?? {};
+        final speech = data['confirmationSpeech'];
+        final action = data['action'];
+
+        if (speech != null) await speak(speech, context: context);
+
+        switch (action) {
+          case 'CREATE_TASK':
+            taskProvider.createTask({
+              'title': params['title'] ?? 'New Task',
+              'priority': params['priority'] ?? 'Medium',
+              'status': 'Pending',
+              'dueDate': params['dueDate'],
+            });
+            break;
+          case 'OPEN_SCREEN':
+            final screen = params['screenName']?.toString().toLowerCase();
+            if (screen == 'dashboard') Navigator.pushNamed(context, '/dashboard');
+            if (screen == 'profile') Navigator.pushNamed(context, '/profile');
+            if (screen == 'habits') Navigator.pushNamed(context, '/habits');
+            break;
+          case 'MARK_TASK_COMPLETE':
+            // Logic to find task by title and mark complete
+            break;
+        }
+      }
+    } catch (e) {
+      debugPrint('Voice AI Error: $e');
+      _state = VoiceState.idle;
+      _statusMessage = "Sorry, I couldn't process that.";
+      notifyListeners();
+    }
   }
 
   String _tr(String lang, String en, String hi, String te) {

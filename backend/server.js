@@ -185,6 +185,16 @@ v1Router.use('/subtasks', require('./routes/subtaskRoutes'));
 v1Router.use('/workspaces', require('./routes/workspaceRoutes'));
 v1Router.use('/payments', require('./routes/paymentRoutes'));
 v1Router.use('/admin', require('./routes/adminRoutes'));
+v1Router.use('/chat', require('./routes/chatRoutes'));
+v1Router.use('/ai', require('./routes/aiRoutes'));
+v1Router.use('/integrations', require('./routes/integrationRoutes'));
+v1Router.use('/public', require('./routes/publicRoutes'));
+v1Router.use('/invoices', require('./routes/invoiceRoutes'));
+v1Router.use('/voice', require('./routes/voiceRoutes'));
+v1Router.use('/habits', require('./routes/habitRoutes'));
+v1Router.use('/rewards', require('./routes/rewardRoutes'));
+v1Router.use('/security', require('./routes/securityRoutes'));
+v1Router.use('/notification-preferences', require('./routes/notificationPreferenceRoutes'));
 
 const { protect, authorize } = require('./middleware/auth');
 
@@ -319,6 +329,10 @@ const startServer = async () => {
     const { initScheduler } = require('./services/scheduler');
     initScheduler();
     console.log('Scheduler initialized.');
+
+    // Initialize Automated SLA Escalations
+    const escalationService = require('./services/escalationService');
+    escalationService.start();
 
     if (require.main === module) {
       server.listen(PORT, '0.0.0.0', () => {

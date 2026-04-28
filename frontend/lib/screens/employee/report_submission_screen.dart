@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:task_management_app/providers/voice_provider.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:task_management_app/providers/auth_provider.dart';
+import 'package:task_management_app/services/pdf_service.dart';
+import 'package:task_management_app/utils/constants.dart';
+import 'package:intl/intl.dart';
 
 class ReportSubmissionScreen extends StatefulWidget {
   const ReportSubmissionScreen({super.key});
@@ -14,15 +20,35 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
   final _issuesController = TextEditingController();
   double _hours = 0.0;
   bool _isSubmitting = false;
+  bool _isGeneratingAI = false;
 
   @override
   void initState() {
     super.initState();
-    // Fetch latest task data to aggregate hours if needed
     WidgetsBinding.instance.addPostFrameCallback((_) {
-       _hours = 8.0; // Mock current hours from logs
-       setState(() {});
+      _fetchTodaySummary();
     });
+  }
+
+  Future<void> _fetchTodaySummary() async {
+    try {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      final response = await http.get(
+        Uri.parse('${AppConstants.reportsUrl}/today-summary'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body)['data'];
+        if (mounted) {
+          setState(() {
+            _hours = double.tryParse(data['totalHours'].toString()) ?? 0.0;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching summary: $e');
+    }
   }
 
   @override
@@ -44,6 +70,26 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
             const SizedBox(height: 32),
             _buildFieldTitle('Summary of Work Done'),
             const SizedBox(height: 8),
+            if (_isGeneratingAI)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 10),
+                    Text('AI is drafting your report...', style: TextStyle(color: Colors.blueGrey, fontStyle: FontStyle.italic)),
+                  ],
+                ),
+              )
+            else
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: _generateWithAI,
+                  icon: const Icon(Icons.auto_awesome, color: Colors.deepPurple, size: 18),
+                  label: const Text('Auto-Draft with AI', style: TextStyle(color: Colors.deepPurple, fontWeight: FontWeight.bold)),
+                ),
+              ),
             _buildTextField(_summaryController, 'E.g. Completed documentation, fixed login bug...', 5),
             const SizedBox(height: 24),
             _buildFieldTitle('Issues or Blockers (If any)'),
@@ -63,6 +109,29 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
                 child: _isSubmitting 
                   ? const CircularProgressIndicator(color: Colors.white) 
                   : const Text('SUBMIT REPORT', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 55,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  final auth = Provider.of<AuthProvider>(context, listen: false);
+                  PdfService.generateDwrPdf({
+                    'date': DateFormat('MMM dd, yyyy').format(DateTime.now()),
+                    'userName': auth.user?.name ?? 'User',
+                    'tasks': _summaryController.text,
+                    'challenges': _issuesController.text,
+                  });
+                },
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('PREVIEW & SAVE PDF', style: TextStyle(fontWeight: FontWeight.bold)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.blueGrey,
+                  side: const BorderSide(color: Colors.blueGrey),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
               ),
             ),
           ],
@@ -122,6 +191,46 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
     );
   }
 
+  Future<void> _generateWithAI() async {
+    setState(() => _isGeneratingAI = true);
+    try {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      
+      // In a real app, you would pass the actual tasks completed today.
+      // We pass an empty list here; the AI will draft based on hours.
+      final response = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/ai/generate-report'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json'
+        },
+        body: jsonEncode({
+          'tasksCompleted': [],
+          'hoursLogged': _hours
+        })
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body)['data'];
+        if (mounted && data['reportText'] != null) {
+          setState(() {
+            _summaryController.text = data['reportText'];
+          });
+        }
+      } else {
+        throw Exception('AI failed to generate report');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('AI Error: $e')));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isGeneratingAI = false);
+      }
+    }
+  }
+
   void _submitReport() async {
     if (_summaryController.text.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please enter a summary')));
@@ -130,12 +239,36 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
 
     setState(() => _isSubmitting = true);
     
-    // Simulate API call
-    await Future.delayed(const Duration(seconds: 2));
-    
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted successfully!')));
-      Navigator.pop(context);
+    try {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      var request = http.MultipartRequest('POST', Uri.parse(AppConstants.reportsUrl));
+      request.headers.addAll({'Authorization': 'Bearer $token'});
+      
+      request.fields['totalHours'] = _hours.toString();
+      request.fields['notes'] = _summaryController.text;
+      request.fields['issues'] = _issuesController.text;
+      request.fields['tasksWorked'] = 'General'; // Can be populated from summary if needed
+
+      var response = await request.send();
+
+      if (response.statusCode == 201) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report submitted successfully!'), backgroundColor: Colors.green));
+          Navigator.pop(context);
+        }
+      } else {
+        final respStr = await response.stream.bytesToString();
+        final message = jsonDecode(respStr)['message'] ?? 'Failed to submit report';
+        throw Exception(message);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 }

@@ -51,15 +51,21 @@ class SyncService {
   }
 
   Future<bool> _pushToServer(Map<String, dynamic> item) async {
-    // Mock push logic
     try {
+      final token = await LocalStorage.getToken();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      };
+
       final response = await http.post(
         Uri.parse('${AppConstants.tasksUrl}/sync'),
         body: json.encode(item),
-        headers: {'Content-Type': 'application/json'}
+        headers: headers
       );
       return response.statusCode == 200;
     } catch (e) {
+      debugPrint('Sync push error: $e');
       return false;
     }
   }

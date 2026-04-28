@@ -20,6 +20,9 @@ class AnalyticsProvider with ChangeNotifier {
   int tasksToday = 0;
   double globalEfficiency = 0.0;
   List<Map<String, dynamic>> adminLogs = [];
+  
+  List<Map<String, dynamic>> capacityMatrix = [];
+  String? revenueForecast;
 
   Map<String, dynamic>? get myStats => _myStats;
   dynamic get teamStats => _teamStats;
@@ -72,14 +75,7 @@ class AnalyticsProvider with ChangeNotifier {
         pendingTasks = data['pendingTasks'] ?? 0;
         teamStatus = List<Map<String, dynamic>>.from(data['teamStatus'] ?? []);
       } else {
-        // Fallback to mock for demo
-        activeUsers = 12;
-        pendingTasks = 45;
-        teamStatus = [
-          {'name': 'Rahul Sharma', 'currentTask': 'UI Design', 'isWorking': true},
-          {'name': 'Anjali Gupta', 'currentTask': 'Backend API', 'isWorking': true},
-          {'name': 'Vikram Singh', 'currentTask': '', 'isWorking': false},
-        ];
+        _errorMessage = 'Failed to load manager stats';
       }
     } catch (e) {
       debugPrint('Error fetching manager stats: $e');
@@ -108,22 +104,49 @@ class AnalyticsProvider with ChangeNotifier {
         globalEfficiency = (data['globalEfficiency'] ?? 0.0).toDouble();
         adminLogs = List<Map<String, dynamic>>.from(data['recentActivity'] ?? []);
       } else {
-        // Fallback for demo
-        totalUsers = 150;
-        activeSubscriptions = 85;
-        tasksToday = 342;
-        globalEfficiency = 92.5;
-        adminLogs = [
-          {'action': 'New User Registered', 'time': '2 mins ago'},
-          {'action': 'Subscription Upgraded', 'time': '15 mins ago'},
-          {'action': 'Task Auto-Assigned', 'time': '1 hour ago'},
-        ];
+        _errorMessage = 'Failed to load admin stats';
       }
     } catch (e) {
       debugPrint('Error fetching admin stats: $e');
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> fetchCapacityMatrix() async {
+    if (_token == null) return;
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConstants.analyticsUrl}/capacity'),
+        headers: {'Authorization': 'Bearer $_token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body)['data'];
+        capacityMatrix = List<Map<String, dynamic>>.from(data);
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error fetching capacity matrix: $e');
+    }
+  }
+  
+  Future<void> fetchRevenueForecast() async {
+    if (_token == null) return;
+    try {
+      final response = await http.get(
+        Uri.parse('${AppConstants.baseUrl}/ai/revenue-forecast'),
+        headers: {'Authorization': 'Bearer $_token'},
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body)['data'];
+        revenueForecast = data['forecast'];
+        notifyListeners();
+      }
+    } catch (e) {
+      debugPrint('Error fetching revenue forecast: $e');
     }
   }
 

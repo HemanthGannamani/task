@@ -3,56 +3,43 @@ const sequelize = require('../config/database');
 
 const AuditLog = sequelize.define('AuditLog', {
   id: {
-    type: DataTypes.BIGINT,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  adminId: {
     type: DataTypes.UUID,
-    allowNull: true,
-    references: {
-      model: 'users',
-      key: 'id'
-    }
+    defaultValue: DataTypes.UUIDV4,
+    primaryKey: true
   },
   action: {
-    type: DataTypes.STRING, // e.g., 'USER_DELETED', 'ROLE_CHANGED'
+    type: DataTypes.STRING,
     allowNull: false
   },
   entityType: {
-    type: DataTypes.STRING, // e.g., 'User', 'Task'
-    allowNull: true
+    type: DataTypes.STRING,
+    allowNull: false // e.g., 'Task', 'User', 'Invoice'
   },
   entityId: {
     type: DataTypes.UUID,
     allowNull: true
   },
-  metadata: {
-    type: DataTypes.JSON, // Stores old/new values, IP, etc.
+  userId: {
+    type: DataTypes.UUID,
+    allowNull: false
+  },
+  organizationId: {
+    type: DataTypes.UUID,
+    allowNull: false
+  },
+  details: {
+    type: DataTypes.JSON,
     allowNull: true
   },
   ipAddress: {
-    type: DataTypes.STRING(45),
+    type: DataTypes.STRING,
     allowNull: true
-  },
-  userAgent: {
-    type: DataTypes.TEXT,
-    allowNull: true
-  },
-  severity: {
-    type: DataTypes.ENUM('INFO', 'WARNING', 'CRITICAL'),
-    defaultValue: 'INFO'
   }
 }, {
   tableName: 'audit_logs',
   timestamps: true,
-  updatedAt: false, // Audit logs are append-only
-  underscored: true,
-  indexes: [
-    { fields: ['admin_id'] },
-    { fields: ['entity_type', 'entity_id'] },
-    { fields: ['created_at'] }
-  ]
+  updatedAt: false, // Audit logs are immutable
+  underscored: true
 });
 
 module.exports = AuditLog;

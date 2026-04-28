@@ -79,6 +79,19 @@ const Task = sequelize.define('Task', {
       model: 'organizations',
       key: 'id'
     }
+  },
+  shareToken: {
+    type: DataTypes.STRING,
+    allowNull: true,
+    unique: true
+  },
+  blockedBy: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'tasks',
+      key: 'id'
+    }
   }
 }, {
   tableName: 'tasks',

@@ -6,6 +6,8 @@ import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/providers/engagement_provider.dart';
 import 'package:task_management_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
+import 'package:task_management_app/widgets/voice_assistant_sheet.dart';
+import 'package:confetti/confetti.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -15,25 +17,40 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
+  late ConfettiController _confettiController;
+
   @override
   void initState() {
     super.initState();
+    _confettiController = ConfettiController(duration: const Duration(seconds: 2));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<TaskProvider>(context, listen: false).fetchTasks();
       Provider.of<EngagementProvider>(context, listen: false).fetchEngagementData();
+      _checkMorningBriefing();
     });
   }
 
+  void _checkMorningBriefing() {
+    // Only show briefing once per day/session
+    Navigator.pushNamed(context, '/daily-briefing');
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final auth = Provider.of<AuthProvider>(context);
+  void dispose() {
+    _confettiController.dispose();
+    super.dispose();
+  }
+
+  void _checkMorningBriefing() {
     final taskProvider = Provider.of<TaskProvider>(context);
     final engagement = Provider.of<EngagementProvider>(context);
     final l10n = AppLocalizations.of(context)!;
     final user = auth.user;
 
     return Scaffold(
-      body: CustomScrollView(
+      body: Stack(
+        children: [
+          CustomScrollView(
         slivers: [
           SliverAppBar(
             expandedHeight: 180.0,
@@ -77,6 +94,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             actions: [
               IconButton(
+                icon: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+                onPressed: () => Navigator.pushNamed(context, '/team-chat'),
+              ),
+              IconButton(
+                icon: const Icon(Icons.psychology_outlined, color: Colors.white),
+                onPressed: () => Navigator.pushNamed(context, '/knowledge-hub'),
+              ),
+              IconButton(
                 icon: const Icon(Icons.notifications_none, color: Colors.white),
                 onPressed: () => Navigator.pushNamed(context, '/notifications'),
               ),
@@ -109,13 +134,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 32),
                   
                   // Task Summary
-                  Text(
-                    "Today's Progress",
-                    style: GoogleFonts.outfit(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black87,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Today's Progress",
+                        style: GoogleFonts.outfit(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.view_kanban_outlined, color: Colors.blueGrey),
+                        onPressed: () => Navigator.pushNamed(context, '/kanban'),
+                        tooltip: 'Workflow Board',
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 16),
                   Container(
@@ -139,6 +174,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         _buildSummaryItem('Done', '${taskProvider.state.tasks.where((t) => t['status'] == 'Completed').length}', Colors.green),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Personal Hub
+                  Text(
+                    "Personal Hub",
+                    style: GoogleFonts.outfit(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _buildPersonalCard(
+                        context,
+                        'Habits',
+                        Icons.auto_awesome,
+                        Colors.purple,
+                        '/habits',
+                      ),
+                      const SizedBox(width: 16),
+                      _buildPersonalCard(
+                        context,
+                        'Focus',
+                        Icons.timer,
+                        Colors.blue,
+                        '/focus',
+                      ),
+                      const SizedBox(width: 16),
+                      _buildPersonalCard(
+                        context,
+                        'Shop',
+                        Icons.shopping_bag,
+                        Colors.amber,
+                        '/shop',
+                      ),
+                      const SizedBox(width: 16),
+                      _buildPersonalCard(
+                        context,
+                        'Planner',
+                        Icons.auto_graph,
+                        Colors.indigo,
+                        '/smart-schedule',
+                      ),
+                      const SizedBox(width: 16),
+                      _buildPersonalCard(
+                        context,
+                        'Lab',
+                        Icons.rocket_launch,
+                        Colors.deepPurple,
+                        '/growth-lab',
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 32),
 
@@ -191,11 +281,68 @@ class _DashboardScreenState extends State<DashboardScreen> {
           const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.pushNamed(context, '/report-submission'),
-        backgroundColor: const Color(0xFF00C853),
-        icon: const Icon(Icons.add_task),
-        label: const Text('Submit Report'),
+      Align(
+        alignment: Alignment.topCenter,
+        child: ConfettiWidget(
+          confettiController: _confettiController,
+          blastDirectionality: BlastDirectionality.explosive,
+          shouldLoop: false,
+          colors: const [Colors.green, Colors.blue, Colors.pink, Colors.orange, Colors.purple],
+        ),
+      ),
+    ],
+  ),
+  floatingActionButton: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          FloatingActionButton(
+            onPressed: () => _showVoiceAssistant(context),
+            backgroundColor: Colors.black,
+            child: const Icon(Icons.mic, color: Colors.white),
+          ),
+          const SizedBox(height: 16),
+          FloatingActionButton.extended(
+            onPressed: () => Navigator.pushNamed(context, '/report-submission'),
+            backgroundColor: const Color(0xFF00C853),
+            icon: const Icon(Icons.add_task),
+            label: const Text('Submit Report'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showVoiceAssistant(BuildContext context) {
+    // We'll implement a bottom sheet for voice assistant
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const VoiceAssistantSheet(),
+    );
+  }
+
+  Widget _buildPersonalCard(BuildContext context, String label, IconData icon, Color color, String route) {
+    return Expanded(
+      child: InkWell(
+        onTap: () => Navigator.pushNamed(context, route),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: color.withOpacity(0.1)),
+            boxShadow: [
+              BoxShadow(color: color.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+            ],
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 32),
+              const SizedBox(height: 12),
+              Text(label, style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 16)),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -256,15 +403,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    status,
-                    style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
+                GestureDetector(
+                  onTap: () {
+                    if (status != 'Completed') {
+                      Provider.of<TaskProvider>(context, listen: false).updateTaskStatus(task['id'], 'Completed');
+                      _confettiController.play();
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: statusColor.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      children: [
+                        if (status == 'Completed') const Icon(Icons.check_circle, size: 14, color: Colors.green),
+                        const SizedBox(width: 4),
+                        Text(
+                          status,
+                          style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 Text(
