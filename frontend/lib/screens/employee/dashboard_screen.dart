@@ -20,7 +20,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<TaskProvider>(context, listen: false).fetchTasks();
-      Provider.of<EngagementProvider>(context, listen: false).fetchStats();
+      Provider.of<EngagementProvider>(context, listen: false).fetchEngagementData();
     });
   }
 
@@ -93,14 +93,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       _buildStatCard(
                         'Streak',
-                        '${engagement.currentStreak}',
+                        '${engagement.myStats?['streak'] ?? 0}',
                         Icons.local_fire_department,
                         Colors.orange,
                       ),
                       const SizedBox(width: 16),
                       _buildStatCard(
                         'Points',
-                        '${engagement.totalPoints}',
+                        '${engagement.myStats?['points'] ?? 0}',
                         Icons.stars,
                         Colors.amber,
                       ),
@@ -134,9 +134,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _buildSummaryItem('To Do', '${taskProvider.todoCount}', Colors.blue),
-                        _buildSummaryItem('In Progress', '${taskProvider.inProgressCount}', Colors.orange),
-                        _buildSummaryItem('Done', '${taskProvider.doneCount}', Colors.green),
+                        _buildSummaryItem('To Do', '${taskProvider.state.tasks.where((t) => t['status'] == 'Not Started').length}', Colors.blue),
+                        _buildSummaryItem('In Progress', '${taskProvider.state.tasks.where((t) => t['status'] == 'In Progress').length}', Colors.orange),
+                        _buildSummaryItem('Done', '${taskProvider.state.tasks.where((t) => t['status'] == 'Completed').length}', Colors.green),
                       ],
                     ),
                   ),
@@ -166,9 +166,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           
-          if (taskProvider.isLoading)
+          if (taskProvider.state.isLoading)
             const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()))
-          else if (taskProvider.tasks.isEmpty)
+          else if (taskProvider.state.tasks.isEmpty)
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(vertical: 40),
@@ -179,13 +179,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final task = taskProvider.tasks[index];
+                  final task = taskProvider.state.tasks[index];
                   return Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                     child: _buildTaskCard(context, task),
                   );
                 },
-                childCount: taskProvider.tasks.length,
+                childCount: taskProvider.state.tasks.length,
               ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 40)),
@@ -248,7 +248,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.slate[100]!),
+          border: Border.all(color: Colors.blueGrey[100]!),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

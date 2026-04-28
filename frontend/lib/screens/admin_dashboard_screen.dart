@@ -56,13 +56,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
                 borderRadius: BorderRadius.circular(32),
                 boxShadow: [
-                  BoxShadow(color: Colors.slate[900]!.withOpacity(0.2), blurRadius: 30, offset: const Offset(0, 20)),
+                  BoxShadow(color: Colors.blueGrey[900]!.withOpacity(0.2), blurRadius: 30, offset: const Offset(0, 20)),
                 ],
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Total Revenue (MTD)', style: TextStyle(color: Colors.slate400, fontSize: 16)),
+                  const Text('Total Revenue (MTD)', style: TextStyle(color: Colors.blueGrey[400], fontSize: 16)),
                   const SizedBox(height: 8),
                   Text('₹ 1,24,500', style: GoogleFonts.outfit(color: Colors.white, fontSize: 36, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 24),
@@ -106,7 +106,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.slate[100]!),
+                border: Border.all(color: Colors.blueGrey[100]!),
               ),
               child: ListView.separated(
                 shrinkWrap: true,
@@ -118,11 +118,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                     leading: CircleAvatar(
-                      backgroundColor: Colors.slate[50],
-                      child: const Icon(Icons.history, color: Colors.slate400, size: 20),
+                      backgroundColor: Colors.blueGrey[50],
+                      child: const Icon(Icons.history, color: Colors.blueGrey[400], size: 20),
                     ),
                     title: Text(log['action'], style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-                    subtitle: Text(log['time'], style: const TextStyle(color: Colors.slate400, fontSize: 12)),
+                    subtitle: Text(log['time'], style: const TextStyle(color: Colors.blueGrey[400], fontSize: 12)),
                   );
                 },
               ),
@@ -138,7 +138,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(value, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 18)),
-        Text(label, style: const TextStyle(color: Colors.slate500, fontSize: 12)),
+        Text(label, style: const TextStyle(color: Colors.blueGrey[500], fontSize: 12)),
       ],
     );
   }
@@ -149,7 +149,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.slate[100]!),
+        border: Border.all(color: Colors.blueGrey[100]!),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -158,7 +158,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           Icon(icon, color: color, size: 24),
           const SizedBox(height: 12),
           Text(value, style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold)),
-          Text(label, style: const TextStyle(color: Colors.slate500, fontSize: 12)),
+          Text(label, style: const TextStyle(color: Colors.blueGrey[500], fontSize: 12)),
         ],
       ),
     );

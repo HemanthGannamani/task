@@ -77,7 +77,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.slate[100]!),
+                border: Border.all(color: Colors.blueGrey[100]!),
               ),
               child: const Center(
                 child: Text('Chart Placeholder: Efficiency Trends'),
@@ -139,7 +139,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
             Icon(icon, color: color, size: 28),
             const SizedBox(height: 16),
             Text(value, style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold)),
-            Text(label, style: GoogleFonts.outfit(fontSize: 14, color: Colors.slate[500])),
+            Text(label, style: GoogleFonts.outfit(fontSize: 14, color: Colors.blueGrey[500])),
           ],
         ),
       ),
@@ -153,12 +153,12 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.slate[100]!),
+        border: Border.all(color: Colors.blueGrey[100]!),
       ),
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: Colors.slate[100],
+            backgroundColor: Colors.blueGrey[100],
             child: Text(member['name'][0], style: const TextStyle(fontWeight: FontWeight.bold)),
           ),
           const SizedBox(width: 16),
@@ -169,7 +169,7 @@ class _ManagerDashboardScreenState extends State<ManagerDashboardScreen> {
                 Text(member['name'], style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
                 Text(
                   isWorking ? 'Working on: ${member['currentTask']}' : 'Idle',
-                  style: TextStyle(color: isWorking ? Colors.green : Colors.slate[400], fontSize: 12),
+                  style: TextStyle(color: isWorking ? Colors.green : Colors.blueGrey[400], fontSize: 12),
                 ),
               ],
             ),
