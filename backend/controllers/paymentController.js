@@ -1,5 +1,6 @@
 const { createOrder, verifyPayment } = require('../services/paymentService');
 const { successResponse, errorResponse } = require('../utils/responseHandler');
+const { Subscription, User } = require('../models');
 
 // @desc    Create a Razorpay order
 // @route   POST /api/payments/razorpay/order
@@ -35,8 +36,32 @@ exports.verifyRazorpayPayment = async (req, res) => {
     if (!isValid) {
       return errorResponse(res, 'Invalid payment signature', 400);
     }
+
+    // Determine plan from amount (mock logic, ideally passed via req.body or retrieved via order metadata)
+    const { planName = 'Premium' } = req.body;
     
-    return successResponse(res, null, 'Payment verified successfully');
+    // Update or create subscription
+    const user = await User.findByPk(req.user.id);
+    if (user) {
+      user.subscriptionPlan = planName;
+      await user.save();
+    }
+
+    const endDate = new Date();
+    endDate.setMonth(endDate.getMonth() + 1); // 1 month subscription
+
+    await Subscription.create({
+      userId: req.user.id,
+      organizationId: req.user.organizationId,
+      planName: planName,
+      status: 'active',
+      startDate: new Date(),
+      endDate: endDate,
+      paymentId: razorpay_payment_id,
+      amount: req.body.amount || 0
+    });
+    
+    return successResponse(res, null, 'Payment verified successfully and subscription activated');
   } catch (error) {
     return errorResponse(res, error.message);
   }

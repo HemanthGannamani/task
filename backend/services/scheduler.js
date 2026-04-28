@@ -94,6 +94,60 @@ const initScheduler = () => {
       console.error('Late Report Reminder Error:', error);
     }
   });
+
+  // 4. Recurring Tasks Generator: Runs daily at Midnight (00:00)
+  cron.schedule('0 0 * * *', async () => {
+    try {
+      console.log('Processing recurring tasks...');
+      const recurringTasks = await Task.findAll({
+        where: {
+          isRecurring: true,
+          status: { [Op.ne]: 'Completed' }
+        }
+      });
+
+      for (const task of recurringTasks) {
+        let shouldDuplicate = false;
+        let newDueDate = null;
+        const now = moment();
+
+        // Very basic recurring logic - a true enterprise system would track lastRun date
+        if (task.recurringPattern === 'Daily') {
+          shouldDuplicate = true;
+          newDueDate = now.add(1, 'day').toDate();
+        } else if (task.recurringPattern === 'Weekly' && now.day() === 1) { // Every Monday
+          shouldDuplicate = true;
+          newDueDate = now.add(1, 'week').toDate();
+        } else if (task.recurringPattern === 'Monthly' && now.date() === 1) { // 1st of every month
+          shouldDuplicate = true;
+          newDueDate = now.add(1, 'month').toDate();
+        }
+
+        if (shouldDuplicate) {
+          await Task.create({
+            title: task.title,
+            description: task.description,
+            priority: task.priority,
+            type: task.type,
+            dueDate: newDueDate,
+            estimatedTime: task.estimatedTime,
+            status: 'Not Started',
+            parentId: task.parentId,
+            assignedTo: task.assignedTo,
+            createdBy: task.createdBy,
+            isRecurring: true,
+            recurringPattern: task.recurringPattern,
+            organizationId: task.organizationId
+          });
+          
+          // Mark the old one as no longer the active recurring root
+          await task.update({ isRecurring: false });
+        }
+      }
+    } catch (error) {
+      console.error('Recurring Tasks Scheduler Error:', error);
+    }
+  });
 };
 
 module.exports = { initScheduler };

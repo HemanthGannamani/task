@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'package:task_management_app/providers/task_provider.dart';
 import 'package:task_management_app/providers/auth_provider.dart';
-import 'package:task_management_app/widgets/skeleton_loader.dart';
+import 'package:task_management_app/providers/task_provider.dart';
+import 'package:task_management_app/providers/engagement_provider.dart';
+import 'package:task_management_app/l10n/app_localizations.dart';
 import 'package:intl/intl.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -18,106 +20,204 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       Provider.of<TaskProvider>(context, listen: false).fetchTasks();
+      Provider.of<EngagementProvider>(context, listen: false).fetchStats();
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final taskState = Provider.of<TaskProvider>(context).state;
     final auth = Provider.of<AuthProvider>(context);
-    final upcomingTasks = taskState.tasks.where((t) => t['status'] != 'Completed').toList();
+    final taskProvider = Provider.of<TaskProvider>(context);
+    final engagement = Provider.of<EngagementProvider>(context);
+    final l10n = AppLocalizations.of(context)!;
+    final user = auth.user;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F2F5),
-      appBar: AppBar(
-        title: const Text('My Tasks', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: const Color(0xFF075E54),
-        foregroundColor: Colors.white,
-        elevation: 0,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: () => Provider.of<TaskProvider>(context, listen: false).fetchTasks(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          _buildSummaryHeader(auth.user?['name'] ?? 'User', upcomingTasks.length),
-          Expanded(
-            child: taskState.isLoading
-                ? ListView.builder(
-                    itemCount: 5,
-                    itemBuilder: (_, __) => const TaskSkeleton(),
-                  )
-                : upcomingTasks.isEmpty
-                    ? _buildEmptyState()
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        itemCount: upcomingTasks.length,
-                        itemBuilder: (context, index) {
-                          return _buildTaskCard(context, upcomingTasks[index]);
-                        },
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            expandedHeight: 180.0,
+            floating: false,
+            pinned: true,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF00C853), Color(0xFF2E7D32)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 24, bottom: 24, right: 24),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${l10n.hello}, ${user?['name'] ?? 'Worker'}!',
+                        style: GoogleFonts.outfit(
+                          color: Colors.white,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
+                      const SizedBox(height: 4),
+                      Text(
+                        DateFormat('EEEE, MMM d').format(DateTime.now()),
+                        style: GoogleFonts.outfit(
+                          color: Colors.white70,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none, color: Colors.white),
+                onPressed: () => Navigator.pushNamed(context, '/notifications'),
+              ),
+            ],
           ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Stats Section
+                  Row(
+                    children: [
+                      _buildStatCard(
+                        'Streak',
+                        '${engagement.currentStreak}',
+                        Icons.local_fire_department,
+                        Colors.orange,
+                      ),
+                      const SizedBox(width: 16),
+                      _buildStatCard(
+                        'Points',
+                        '${engagement.totalPoints}',
+                        Icons.stars,
+                        Colors.amber,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 32),
+                  
+                  // Task Summary
+                  Text(
+                    "Today's Progress",
+                    style: GoogleFonts.outfit(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.05),
+                          blurRadius: 20,
+                          offset: const Offset(0, 10),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceAround,
+                      children: [
+                        _buildSummaryItem('To Do', '${taskProvider.todoCount}', Colors.blue),
+                        _buildSummaryItem('In Progress', '${taskProvider.inProgressCount}', Colors.orange),
+                        _buildSummaryItem('Done', '${taskProvider.doneCount}', Colors.green),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+
+                  // Task List Header
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        "Your Tasks",
+                        style: GoogleFonts.outfit(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => taskProvider.fetchTasks(),
+                        child: const Text('Refresh'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+          
+          if (taskProvider.isLoading)
+            const SliverToBoxAdapter(child: Center(child: CircularProgressIndicator()))
+          else if (taskProvider.tasks.isEmpty)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 40),
+                child: Center(child: Text('No tasks for today. Take a break!')),
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final task = taskProvider.tasks[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                    child: _buildTaskCard(context, task),
+                  );
+                },
+                childCount: taskProvider.tasks.length,
+              ),
+            ),
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
         ],
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.pushNamed(context, '/timer'),
-        backgroundColor: const Color(0xFF25D366),
-        child: const Icon(Icons.play_arrow, size: 30, color: Colors.white),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => Navigator.pushNamed(context, '/report-submission'),
+        backgroundColor: const Color(0xFF00C853),
+        icon: const Icon(Icons.add_task),
+        label: const Text('Submit Report'),
       ),
     );
   }
 
-  Widget _buildSummaryHeader(String name, int taskCount) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      color: const Color(0xFF075E54),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Hi, $name', style: const TextStyle(color: Colors.white70, fontSize: 16)),
-          const SizedBox(height: 4),
-          Text(
-            taskCount == 0 ? 'No tasks pending today!' : 'You have $taskCount tasks to do today',
-            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTaskCard(BuildContext context, dynamic task) {
-    final DateTime? dueDate = task['due_date'] != null ? DateTime.tryParse(task['due_date'].toString()) : null;
-    final String dateStr = dueDate != null ? DateFormat('MMM dd, hh:mm a').format(dueDate) : 'No deadline';
-
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
-        onTap: () => Navigator.pushNamed(context, '/task-detail', arguments: task),
-        leading: CircleAvatar(
-          backgroundColor: _getPriorityColor(task['priority']).withValues(alpha: 0.1),
-          child: Icon(_getPriorityIcon(task['priority']), color: _getPriorityColor(task['priority']), size: 20),
+  Widget _buildStatCard(String label, String value, IconData icon, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: color.withOpacity(0.2)),
         ),
-        title: Text(task['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            const SizedBox(height: 4),
-            Text(task['description'] ?? 'No description', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.grey[600], fontSize: 13)),
-            const SizedBox(height: 8),
-            Row(
+            Icon(icon, color: color, size: 28),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.access_time, size: 14, color: Colors.grey[400]),
-                const SizedBox(width: 4),
-                Text(dateStr, style: TextStyle(color: Colors.grey[500], fontSize: 12)),
-                const Spacer(),
-                _buildStatusChip(task['status']),
+                Text(value, style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: color)),
+                Text(label, style: GoogleFonts.outfit(fontSize: 12, color: color.withOpacity(0.8))),
               ],
             ),
           ],
@@ -126,49 +226,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildStatusChip(String status) {
-    Color color = Colors.grey;
-    if (status == 'In Progress') color = Colors.blue;
-    if (status == 'Completed') color = Colors.green;
-    if (status == 'Blocked') color = Colors.red;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
-      child: Text(status, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.bold)),
+  Widget _buildSummaryItem(String label, String count, Color color) {
+    return Column(
+      children: [
+        Text(count, style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: color)),
+        Text(label, style: GoogleFonts.outfit(fontSize: 12, color: Colors.grey[600])),
+      ],
     );
   }
 
-  Color _getPriorityColor(String? priority) {
-    switch (priority) {
-      case 'High': return Colors.red;
-      case 'Medium': return Colors.orange;
-      case 'Low': return Colors.blue;
-      default: return Colors.grey;
-    }
-  }
+  Widget _buildTaskCard(BuildContext context, Map<String, dynamic> task) {
+    final String status = task['status'] ?? 'Not Started';
+    final Color statusColor = status == 'Completed' 
+        ? Colors.green 
+        : (status == 'In Progress' ? Colors.orange : Colors.blue);
 
-  IconData _getPriorityIcon(String? priority) {
-    switch (priority) {
-      case 'High': return Icons.priority_high;
-      case 'Medium': return Icons.unfold_more;
-      case 'Low': return Icons.keyboard_arrow_down;
-      default: return Icons.task;
-    }
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.check_circle_outline, size: 80, color: Colors.grey[300]),
-          const SizedBox(height: 16),
-          const Text('All clear!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey)),
-          const Text('Take a break or check back later.', style: TextStyle(color: Colors.grey)),
-        ],
+    return InkWell(
+      onTap: () => Navigator.pushNamed(context, '/task-detail', arguments: task),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.slate[100]!),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    status,
+                    style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Text(
+                  task['priority'] ?? 'Medium',
+                  style: TextStyle(color: Colors.grey[400], fontSize: 12),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              task['title'] ?? 'Untitled Task',
+              style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              task['description'] ?? 'No description',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.grey[600], fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                const Icon(Icons.timer_outlined, size: 16, color: Colors.grey),
+                const SizedBox(width: 4),
+                Text(
+                  'Due: ${task['dueDate'] ?? 'Today'}',
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                ),
+                const Spacer(),
+                const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.grey),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
-

@@ -14,11 +14,12 @@ router.post('/setup-mfa', protect, auditLogger('MFA_SETUP_INIT', 'User'), AdminA
 router.post('/finalize-mfa', protect, auditLogger('MFA_ENABLED', 'User'), AdminAuthController.finalizeMFA);
 
 const AdminController = require('../controllers/adminController');
+const { broadcastNotification } = require('../controllers/notificationController');
 
 /**
  * Admin Management Routes (Protected)
  */
 router.get('/audit-logs', protect, checkPermission('view_audit_logs'), AdminController.getAuditLogs);
-// ... will add more as I port the dashboard logic
+router.post('/notifications/send', protect, checkPermission('ALL'), broadcastNotification);
 
 module.exports = router;

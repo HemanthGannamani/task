@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:task_management_app/l10n/app_localizations.dart';
 import 'package:task_management_app/firebase_options.dart';
+import 'package:task_management_app/services/notification_service.dart';
 import 'package:task_management_app/providers/auth_provider.dart';
 import 'package:task_management_app/providers/locale_provider.dart';
 import 'package:task_management_app/providers/task_provider.dart';
@@ -25,6 +26,7 @@ import 'package:task_management_app/screens/notification_screen.dart';
 import 'package:task_management_app/screens/manager/manager_dashboard_screen.dart';
 import 'package:task_management_app/screens/employee/report_submission_screen.dart';
 import 'package:task_management_app/screens/subscription_screen.dart';
+import 'package:task_management_app/screens/compliance_screen.dart';
 import 'package:task_management_app/screens/admin_dashboard_screen.dart';
 import 'package:task_management_app/screens/employee/create_task_screen.dart';
 import 'package:task_management_app/screens/employee/leaderboard_screen.dart';
@@ -38,6 +40,10 @@ void main() async {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+    
+    // Initialize Notifications
+    await NotificationService.initialize();
+
     runApp(
       MultiProvider(
         providers: [
@@ -176,6 +182,7 @@ class MyApp extends StatelessWidget {
         '/admin-dash': (context) => const AdminDashboardScreen(),
         '/report-submission': (context) => const ReportSubmissionScreen(),
         '/subscriptions': (context) => const SubscriptionScreen(),
+        '/compliance': (context) => const ComplianceScreen(),
         '/create-task': (context) => const CreateTaskScreen(),
         '/leaderboard': (context) => const LeaderboardScreen(),
       },

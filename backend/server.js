@@ -11,13 +11,11 @@ const morgan = require('morgan');
 const logger = require('./config/logger');
 const sequelize = require('./config/database');
 
-const admin = require('firebase-admin');
 const path = require('path');
 const http = require('http');
 const socketService = require('./services/socketService');
 const { errorResponse } = require('./utils/responseHandler');
 const seedDB = require('./seeders');
-
 
 const { validateKey } = require('./utils/encryption');
 
@@ -43,33 +41,8 @@ try {
 // ────────────────────────────────────────────────────────────────────────────
 
 // Initialize Firebase Admin
-try {
-  let serviceAccount;
-  try {
-    serviceAccount = require('./serviceAccountKey.json');
-    console.log('Firebase Admin: Loaded from serviceAccountKey.json.');
-  } catch (err) {
-    if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_PRIVATE_KEY && process.env.FIREBASE_CLIENT_EMAIL) {
-      serviceAccount = {
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-      };
-      console.log('Firebase Admin: Loaded from environment variables.');
-    }
-  }
+require('./config/firebase');
 
-  if (serviceAccount) {
-    admin.initializeApp({
-      credential: admin.credential.cert(serviceAccount)
-    });
-    console.log('Firebase Admin initialized successfully.');
-  } else {
-    console.warn('Firebase Admin NOT initialized: Both serviceAccountKey.json and Firebase environment variables are missing.');
-  }
-} catch (error) {
-  console.error('Firebase Admin initialization error:', error.message);
-}
 
 const { createBullBoard } = require('@bull-board/api');
 const { BullMQAdapter } = require('@bull-board/api/bullMQAdapter');
@@ -205,6 +178,7 @@ v1Router.use('/engagement', require('./routes/engagementRoutes'));
 v1Router.use('/subscriptions', require('./routes/subscriptionRoutes'));
 v1Router.use('/permissions', require('./routes/permissionRoutes'));
 v1Router.use('/organizations', require('./routes/organizationRoutes'));
+v1Router.use('/compliance', require('./routes/complianceRoutes'));
 v1Router.use('/notifications', require('./routes/notificationRoutes'));
 v1Router.use('/location', require('./routes/locationRoutes'));
 v1Router.use('/subtasks', require('./routes/subtaskRoutes'));

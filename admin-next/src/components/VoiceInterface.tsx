@@ -14,7 +14,7 @@ const VoiceInterface = () => {
   const [language, setLanguage] = useState<'en' | 'hi' | 'te'>('en');
   
   const router = useRouter();
-  const { logout } = useAuthStore();
+  const { clearAuth } = useAuthStore();
   
   // Initialize Web Speech API
   const startRecognition = useCallback(() => {
@@ -63,7 +63,7 @@ const VoiceInterface = () => {
 
   const processCommand = (text: string) => {
     setIsProcessing(true);
-    const commands = getAdminVoiceCommands(router, logout);
+    const commands = getAdminVoiceCommands(router, clearAuth);
     const lowerText = text.toLowerCase().trim();
 
     const matchedCommand = commands.find(cmd => 

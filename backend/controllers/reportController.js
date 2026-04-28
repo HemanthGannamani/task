@@ -1,4 +1,4 @@
-const { Report, TimeLog, Task } = require('../models');
+const { Report, TimeLog, Task, User } = require('../models');
 const { Op } = require('sequelize');
 const moment = require('moment');
 
@@ -85,6 +85,14 @@ exports.submitReport = async (req, res) => {
         isSubmitted: true,
         attachments: req.file ? `/uploads/${req.file.filename}` : null
       });
+    }
+
+    // Update Streak and Points (Automated Engagement)
+    const userToUpdate = await User.findByPk(req.user.id);
+    if (userToUpdate) {
+      userToUpdate.currentStreak += 1;
+      userToUpdate.totalPoints += 50; // Bonus for submitting report
+      await userToUpdate.save();
     }
 
     res.status(201).json({

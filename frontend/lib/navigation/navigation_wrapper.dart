@@ -91,24 +91,28 @@ class _NavigationWrapperState extends State<NavigationWrapper> {
   }
 
   List<BottomNavigationBarItem> _getItems(String role, AppLocalizations l10n) {
-    // Dynamic items based on role
-    List<BottomNavigationBarItem> items = [
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.dashboard_outlined),
-        activeIcon: const Icon(Icons.dashboard),
-        label: role == 'admin' ? 'Admin' : (role == 'manager' ? 'Manager' : 'Tasks'),
-      ),
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.leaderboard_outlined),
-        activeIcon: const Icon(Icons.leaderboard),
-        label: l10n.leaderboard,
-      ),
-      BottomNavigationBarItem(
-        icon: const Icon(Icons.person_outline),
-        activeIcon: const Icon(Icons.person),
-        label: l10n.profile,
-      ),
-    ];
+    List<BottomNavigationBarItem> items = [];
+    
+    // Primary Tab based on role
+    items.add(BottomNavigationBarItem(
+      icon: const Icon(Icons.dashboard_outlined),
+      activeIcon: const Icon(Icons.dashboard),
+      label: role == 'admin' ? 'Admin' : (role == 'manager' ? 'Manager' : 'Tasks'),
+    ));
+
+    // Common Tabs
+    items.add(BottomNavigationBarItem(
+      icon: const Icon(Icons.leaderboard_outlined),
+      activeIcon: const Icon(Icons.leaderboard),
+      label: l10n.leaderboard,
+    ));
+
+    items.add(BottomNavigationBarItem(
+      icon: const Icon(Icons.person_outline),
+      activeIcon: const Icon(Icons.person),
+      label: l10n.profile,
+    ));
+
     return items;
   }
 

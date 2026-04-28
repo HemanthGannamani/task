@@ -93,4 +93,19 @@ const authorize = (...roles) => {
   };
 };
 
-module.exports = { protect, checkPermission, authorize };
+const checkPlan = (requiredPlan) => {
+  return (req, res, next) => {
+    const plans = ['Free', 'Premium', 'Business'];
+    const userPlan = req.user.subscriptionPlan || 'Free';
+    
+    if (plans.indexOf(userPlan) < plans.indexOf(requiredPlan)) {
+      return res.status(403).json({
+        success: false,
+        message: `This feature requires a ${requiredPlan} subscription.`
+      });
+    }
+    next();
+  };
+};
+
+module.exports = { protect, checkPermission, authorize, checkPlan };

@@ -167,6 +167,31 @@ class VoiceProvider extends ChangeNotifier {
       return;
     }
 
+    final completeTaskMatch = RegExp(r'(?:complete|finish|done).*task(?:\s+(.+))?', caseSensitive: false).firstMatch(text);
+    if (completeTaskMatch != null) {
+      final taskName = completeTaskMatch.group(1);
+      final tasks = taskProvider.state.tasks;
+      
+      if (tasks.isEmpty) {
+        speak(_tr(lang, "You have no active tasks", "Aapke paas koi task nahi hai", "Meeku ye panulu levu"));
+        return;
+      }
+      
+      var taskToComplete = tasks.first;
+      if (taskName != null && taskName.isNotEmpty) {
+        // Try to find a task matching the spoken name
+        try {
+          taskToComplete = tasks.firstWhere((t) => (t['title'] as String).toLowerCase().contains(taskName.trim().toLowerCase()));
+        } catch (e) {
+          // Keep the first task if no match
+        }
+      }
+      
+      taskProvider.updateTaskStatus(taskToComplete['id'], 'Completed');
+      speak(_tr(lang, "Task ${taskToComplete['title']} marked as completed", "Task poora ho gaya", "Pani purtayyindi"));
+      return;
+    }
+
     if (_match(text, [r'show my tasks', r'kam dikhayein', r'naa panulu chupinchandi'])) {
       Navigator.pushNamed(context, '/task-list');
       speak(_tr(lang, "Showing your task list", "Aapki task list dikha rahe hain", "Mee panula list chupistunnamu"));
@@ -250,7 +275,7 @@ class VoiceProvider extends ChangeNotifier {
 
     // Monetization
     if (_match(text, [r'show plans', r'upgrade', r'premium plans dikhayein', r'plans chupinchandi'])) {
-      Navigator.pushNamed(context, '/subscription');
+      Navigator.pushNamed(context, '/subscriptions');
       speak(_tr(lang, "Showing our premium plans", "Hamare premium plans dikha rahe hain", "Ma premium plans chupistunnamu"));
       return;
     }

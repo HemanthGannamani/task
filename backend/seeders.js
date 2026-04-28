@@ -31,16 +31,14 @@ const seedDB = async () => {
 
     if (allPerm) {
       if (superAdminRole) {
-          await sequelize.query(
-            'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
-            { replacements: [superAdminRole.id, allPerm.id] }
-          );
+          await RolePermission.findOrCreate({
+            where: { role_id: superAdminRole.id, permission_id: allPerm.id }
+          });
       }
       if (adminRole) {
-          await sequelize.query(
-            'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
-            { replacements: [adminRole.id, allPerm.id] }
-          );
+          await RolePermission.findOrCreate({
+            where: { role_id: adminRole.id, permission_id: allPerm.id }
+          });
           console.log('[SEED] Admin permissions linked.');
       }
     }
@@ -50,10 +48,9 @@ const seedDB = async () => {
       where: { name: ['TASK_CREATE', 'TASK_EDIT', 'REPORT_VIEW'] } 
     });
     for (const perm of managerPerms) {
-      await sequelize.query(
-        'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
-        { replacements: [managerRole.id, perm.id] }
-      );
+      await RolePermission.findOrCreate({
+        where: { role_id: managerRole.id, permission_id: perm.id }
+      });
     }
 
     // Employee gets Task Edit (for status updates)
@@ -61,10 +58,9 @@ const seedDB = async () => {
       where: { name: ['TASK_EDIT'] } 
     });
     for (const perm of employeePerms) {
-      await sequelize.query(
-        'INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)',
-        { replacements: [employeeRole.id, perm.id] }
-      );
+      await RolePermission.findOrCreate({
+        where: { role_id: employeeRole.id, permission_id: perm.id }
+      });
     }
 
     // 4. Create Default Super Admin Account
