@@ -129,7 +129,7 @@ exports.getGrowthPlan = async (req, res) => {
     // Aggregate some productivity stats for context
     const stats = {
       completedTasks: await Task.count({ where: { assigned_to: req.user.id, status: 'Completed' } }),
-      habitStreak: 5, // Mocked for now
+      habitStreak: await Habit.max('streak', { where: { user_id: req.user.id } }) || 0,
       totalHoursLogged: await TimeLog.sum('duration', { where: { user_id: req.user.id } }) || 0
     };
 

@@ -20,7 +20,6 @@ const Invoice = require('./Invoice');
 const Habit = require('./Habit');
 const Reward = require('./Reward');
 const UserReward = require('./UserReward');
-const AuditLog = require('./AuditLog');
 const NotificationPreference = require('./NotificationPreference');
 const { Channel, ChannelMessage } = require('./Chat');
 
@@ -38,7 +37,6 @@ Organization.hasMany(Subscription, { foreignKey: 'organization_id' });
 Organization.hasMany(Notification, { foreignKey: 'organization_id' });
 Organization.hasMany(Workspace, { foreignKey: 'organization_id' });
 Organization.hasMany(Message, { foreignKey: 'organization_id' });
-Organization.hasMany(ActivityLog, { foreignKey: 'organization_id' });
 Organization.hasMany(AuditLog, { foreignKey: 'organization_id' });
 Organization.hasMany(Invoice, { foreignKey: 'organization_id' });
 Organization.hasMany(Habit, { foreignKey: 'organization_id' });

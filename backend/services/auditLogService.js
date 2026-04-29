@@ -10,13 +10,14 @@ class AuditLogService {
    * Log an administrative action
    * @param {Object} data Audit log details
    */
-  async logAction({ adminId, action, entityType, entityId, metadata, req }) {
+  async logAction({ userId, action, entityType, entityId, metadata, req }) {
     try {
       const log = await AuditLog.create({
-        adminId,
+        userId,
         action,
         entityType,
         entityId,
+        organizationId: req ? req.organizationId : (metadata ? metadata.organizationId : null),
         metadata,
         ipAddress: req ? req.ip : null,
         userAgent: req ? req.headers['user-agent'] : null,

@@ -209,10 +209,13 @@ exports.getAdminSummary = async (req, res) => {
 
     // Fetch recent audits or logs
     const AuditService = require('../services/AuditService'); // Make sure Audit is available, or use Report model
-    // Using mock logs for now until AuditModel is fully populated, but replacing static with dynamic structure
-    const recentActivity = [
-      { action: 'Dashboard accessed', time: new Date().toISOString() }
-    ];
+    const { AuditLog } = require('../models');
+    const recentActivity = await AuditLog.findAll({
+      where: { organizationId: req.user.organizationId },
+      limit: 5,
+      order: [['createdAt', 'DESC']],
+      attributes: ['action', 'createdAt']
+    });
 
     res.status(200).json({
       success: true,

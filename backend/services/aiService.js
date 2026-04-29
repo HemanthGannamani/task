@@ -176,6 +176,8 @@ class AiService {
     } catch (error) {
       return "Unable to analyze workload at this time.";
     }
+  }
+
   /**
    * Generates an optimized daily schedule.
    */
@@ -208,6 +210,8 @@ class AiService {
       logger.error(`[AI] Error generating schedule: ${error.message}`);
       return tasks.map(t => ({ taskId: t.id, title: t.title, startTime: '09:00 AM', duration: '60', reason: 'Default scheduling' }));
     }
+  }
+
   /**
    * Generates a personalized career growth plan.
    */
@@ -232,6 +236,8 @@ class AiService {
     } catch (error) {
       return "Keep pushing forward! Your consistency is your greatest asset.";
     }
+  }
+
   /**
    * Performs semantic search across tasks.
    */
@@ -263,6 +269,8 @@ class AiService {
     } catch (error) {
       return tasks.filter(t => t.title.toLowerCase().includes(query.toLowerCase())).map(t => ({ taskId: t.id, relevanceScore: 80, reason: 'Keyword match' }));
     }
+  }
+
   /**
    * Suggests the best team member to delegate a task to.
    */

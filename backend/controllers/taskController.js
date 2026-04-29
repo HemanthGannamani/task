@@ -317,19 +317,42 @@ exports.scanTaskImage = async (req, res) => {
   try {
     if (!req.file) return errorResponse(res, 'No image provided', 400);
 
+    const fs = require('fs');
     const { GoogleGenAI } = require('@google/genai');
     const genAI = new GoogleGenAI(process.env.GEMINI_API_KEY);
     const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
 
-    // In a real app, you'd convert the buffer to a GenerativePart
-    // For this demonstration, we'll simulate the AI extraction
-    const mockData = {
-      title: "Extracted from Image",
-      description: "Auto-extracted content from the scanned document...",
-      priority: "Medium"
-    };
+    let fileData;
+    if (req.file.buffer) {
+      fileData = req.file.buffer;
+    } else if (req.file.path) {
+      fileData = fs.readFileSync(req.file.path);
+    } else {
+      return errorResponse(res, 'Image data not accessible for scanning', 400);
+    }
 
-    return successResponse(res, mockData, 'Image scanned successfully');
+    const imageParts = [
+      {
+        inlineData: {
+          data: fileData.toString("base64"),
+          mimeType: req.file.mimetype
+        }
+      }
+    ];
+
+    const prompt = "Extract task information from this image. Return ONLY valid JSON: { \"title\": \"...\", \"description\": \"...\", \"priority\": \"High|Medium|Low\" }";
+    const result = await model.generateContent([prompt, ...imageParts]);
+    const aiResponse = await result.response;
+    let text = aiResponse.text();
+    
+    if (text.startsWith('```json')) {
+      text = text.replace(/```json/g, '').replace(/```/g, '').trim();
+    } else if (text.startsWith('```')) {
+      text = text.replace(/```/g, '').trim();
+    }
+
+    const taskData = JSON.parse(text);
+    return successResponse(res, taskData, 'Image scanned successfully');
   } catch (error) {
     return errorResponse(res, error.message);
   }

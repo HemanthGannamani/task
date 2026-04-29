@@ -12,16 +12,17 @@ class AuditService {
    * @param {string} [params.severity] - INFO, WARNING, CRITICAL
    * @param {Object} req - The Express request object to extract IP/UA
    */
-  static async logAction({ adminId, action, entityType, entityId, metadata, severity = 'INFO' }, req = null) {
+  static async logAction({ userId, action, entityType, entityId, metadata, severity = 'INFO' }, req = null) {
     try {
       const ipAddress = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress) : 'SYSTEM';
       const userAgent = req ? req.headers['user-agent'] : 'SYSTEM';
 
       const log = await AuditLog.create({
-        adminId,
+        userId,
         action,
         entityType,
         entityId,
+        organizationId: req ? req.organizationId : (metadata ? metadata.organizationId : null),
         metadata: {
           ...metadata,
           path: req ? req.originalUrl : undefined,
