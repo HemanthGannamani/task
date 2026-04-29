@@ -3,16 +3,16 @@ const sequelize = require('../config/database');
 
 const Message = sequelize.define('Message', {
   id: {
-    type: DataTypes.INTEGER,
-    primaryKey: true,
-    autoIncrement: true
+    type: DataTypes.UUID,
+    defaultValue: DataTypes.UUIDV4,
+    primaryKey: true
   },
   content: {
     type: DataTypes.TEXT,
     allowNull: false
   },
   task_id: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.UUID,
     allowNull: true,
     references: {
       model: 'tasks',
@@ -20,7 +20,7 @@ const Message = sequelize.define('Message', {
     }
   },
   workspace_id: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.UUID,
     allowNull: true,
     references: {
       model: 'workspaces',
@@ -28,7 +28,7 @@ const Message = sequelize.define('Message', {
     }
   },
   user_id: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.UUID,
     allowNull: false,
     references: {
       model: 'users',
@@ -36,7 +36,7 @@ const Message = sequelize.define('Message', {
     }
   },
   organization_id: {
-    type: DataTypes.INTEGER,
+    type: DataTypes.UUID,
     allowNull: false,
     references: {
       model: 'organizations',
@@ -45,7 +45,8 @@ const Message = sequelize.define('Message', {
   }
 }, {
   tableName: 'messages',
-  timestamps: true
+  timestamps: true,
+  underscored: true
 });
 
 module.exports = Message;

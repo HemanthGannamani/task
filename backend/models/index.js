@@ -132,6 +132,23 @@ Reward.hasMany(UserReward, { foreignKey: 'reward_id' });
 UserReward.belongsTo(Reward, { foreignKey: 'reward_id' });
 UserReward.belongsTo(User, { foreignKey: 'user_id' });
 
+// Chat Relationships
+Organization.hasMany(Channel, { foreignKey: 'organization_id' });
+Channel.belongsTo(Organization, { foreignKey: 'organization_id' });
+
+Channel.hasMany(ChannelMessage, { foreignKey: 'channel_id' });
+ChannelMessage.belongsTo(Channel, { foreignKey: 'channel_id' });
+
+User.hasMany(ChannelMessage, { foreignKey: 'user_id' });
+ChannelMessage.belongsTo(User, { foreignKey: 'user_id', as: 'sender' });
+
+Organization.hasMany(ChannelMessage, { foreignKey: 'organization_id' });
+ChannelMessage.belongsTo(Organization, { foreignKey: 'organization_id' });
+
+// ActivityLog Relationships
+ActivityLog.belongsTo(Organization, { foreignKey: 'organization_id' });
+ActivityLog.belongsTo(User, { foreignKey: 'user_id' });
+
 // Audit Relationships
 AuditLog.belongsTo(User, { foreignKey: 'user_id' });
 AuditLog.belongsTo(Organization, { foreignKey: 'organization_id' });

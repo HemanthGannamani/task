@@ -13,7 +13,11 @@ const Channel = sequelize.define('Channel', {
   },
   organizationId: {
     type: DataTypes.UUID,
-    allowNull: false
+    allowNull: false,
+    references: {
+      model: 'organizations',
+      key: 'id'
+    }
   },
   type: {
     type: DataTypes.ENUM('Public', 'Private'),
@@ -33,11 +37,27 @@ const ChannelMessage = sequelize.define('ChannelMessage', {
   },
   channelId: {
     type: DataTypes.UUID,
-    allowNull: false
+    allowNull: false,
+    references: {
+      model: 'channels',
+      key: 'id'
+    }
   },
   userId: {
     type: DataTypes.UUID,
-    allowNull: false
+    allowNull: false,
+    references: {
+      model: 'users',
+      key: 'id'
+    }
+  },
+  organizationId: {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: {
+      model: 'organizations',
+      key: 'id'
+    }
   },
   content: {
     type: DataTypes.TEXT,
