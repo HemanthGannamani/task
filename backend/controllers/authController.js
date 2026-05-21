@@ -5,6 +5,95 @@ const { User, Role } = require('../models');
 const AuditService = require('../services/AuditService');
 const { encrypt, decrypt } = require('../utils/encryption');
 
+// ─── In-memory OTP store (phone -> { otp, expiresAt, name }) ─────────────────
+const otpStore = new Map();
+
+// @desc    Send OTP (dev: always "123456"; prod: integrate SMS)
+// @route   POST /api/v1/auth/send-otp
+// @access  Public
+exports.sendOtp = async (req, res) => {
+  try {
+    const { phone, name } = req.body;
+    if (!phone) return res.status(400).json({ success: false, message: 'Phone number required' });
+
+    const cleanPhone = phone.replace(/\D/g, '');
+    const formattedPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : phone;
+
+    const isDev = process.env.NODE_ENV !== 'production';
+    const otp = isDev ? '123456' : Math.floor(100000 + Math.random() * 900000).toString();
+
+    otpStore.set(formattedPhone, { otp, name: name || 'User', expiresAt: Date.now() + 10 * 60 * 1000 });
+
+    console.log(`[OTP] Generated for ${formattedPhone}: ${isDev ? otp : '(hidden in production)'}`);
+
+    return res.status(200).json({
+      success: true,
+      message: `OTP sent to ${formattedPhone}`,
+      ...(isDev && { devOtp: otp }), // expose only in dev mode
+    });
+  } catch (error) {
+    console.error('SendOTP Error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Verify OTP → create/get Firebase user → return custom token
+// @route   POST /api/v1/auth/verify-otp
+// @access  Public
+exports.verifyOtp = async (req, res) => {
+  try {
+    const { phone, otp, name, organizationName } = req.body;
+    if (!phone || !otp) return res.status(400).json({ success: false, message: 'Phone and OTP are required' });
+
+    const cleanPhone = phone.replace(/\D/g, '');
+    const formattedPhone = cleanPhone.length === 10 ? `+91${cleanPhone}` : phone;
+
+    const stored = otpStore.get(formattedPhone);
+    if (!stored) return res.status(400).json({ success: false, message: 'No OTP found for this number. Please request again.' });
+    if (Date.now() > stored.expiresAt) {
+      otpStore.delete(formattedPhone);
+      return res.status(400).json({ success: false, message: 'OTP expired. Please request a new one.' });
+    }
+    if (stored.otp !== otp.trim()) return res.status(400).json({ success: false, message: 'Invalid OTP. Please try again.' });
+
+    otpStore.delete(formattedPhone); // consume OTP
+
+    const admin = require('../config/firebase');
+    let firebaseUid = null;
+    let customToken = null;
+
+    if (admin) {
+      try {
+        const fbUser = await admin.auth().getUserByPhoneNumber(formattedPhone);
+        firebaseUid = fbUser.uid;
+      } catch (fbErr) {
+        if (fbErr.code === 'auth/user-not-found') {
+          const newUser = await admin.auth().createUser({
+            phoneNumber: formattedPhone,
+            displayName: name || stored.name || 'User',
+          });
+          firebaseUid = newUser.uid;
+        } else {
+          throw fbErr;
+        }
+      }
+      customToken = await admin.auth().createCustomToken(firebaseUid);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'OTP verified successfully',
+      customToken,
+      firebaseUid,
+      phone: formattedPhone,
+      name: name || stored.name,
+    });
+  } catch (error) {
+    console.error('VerifyOTP Error:', error);
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // @desc    Register or Login with Firebase ID Token
 // @route   POST /api/auth/login
 // @access  Public
@@ -226,9 +315,10 @@ exports.login = async (req, res) => {
 
 // Helper to generate JWT
 const generateJWT = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE
-  });
+  const secret = process.env.JWT_SECRET || 'fallback_dev_secret_change_in_production';
+  // Use a numeric value (seconds) to avoid string-parsing issues with any dotenv version
+  const expiresIn = 2592000; // 30 days in seconds
+  return jwt.sign({ id }, secret, { expiresIn });
 };
 
 // @desc    Setup MFA (Generate QR Code)

@@ -3,9 +3,8 @@ const { Notification } = require('../models');
 const getNotifications = async (req, res) => {
   try {
     const notifications = await Notification.findAll({
-      where: { 
-        recipient_id: req.user.id,
-        organization_id: req.user.organizationId // Safety check
+      where: {
+        recipient_id: req.user.id
       },
       order: [['createdAt', 'DESC']],
       limit: 50
@@ -64,7 +63,7 @@ const { sendToTopic } = require('../services/notificationService');
 const broadcastNotification = async (req, res) => {
   try {
     const { title, body, topic } = req.body;
-    
+
     // Broadcast via Firebase
     await sendToTopic(topic || 'all', title, body);
 

@@ -7,7 +7,10 @@ const { encrypt, decrypt } = require('../utils/encryption');
 const Redis = require('ioredis');
 const logger = require('../config/logger');
 
-const redis = new Redis(process.env.REDIS_URL);
+const redis = new Redis(process.env.REDIS_URL, { retryStrategy: () => null });
+redis.on('error', (err) => {
+  logger.warn('AdminAuth Redis connection error. Running without Redis.');
+});
 
 /**
  * Admin Authentication Controller

@@ -52,6 +52,8 @@ import 'package:task_management_app/screens/personal/reward_shop_screen.dart';
 import 'package:task_management_app/screens/manager/workload_analytics_screen.dart';
 import 'package:task_management_app/screens/manager/asset_gallery_screen.dart';
 import 'package:task_management_app/screens/public/public_task_screen.dart';
+import 'package:task_management_app/screens/team_chat_screen.dart';
+import 'package:task_management_app/screens/notification_settings_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -197,7 +199,7 @@ class MyApp extends StatelessWidget {
       themeMode: themeProvider.isDarkMode ? ThemeMode.dark : ThemeMode.light,
       home: auth.isAuthenticated 
             ? const NavigationWrapper() 
-            : const LoginScreen(),
+            : const OnboardingScreen(),
       onGenerateRoute: (settings) {
         if (settings.name == '/task-detail') {
           final task = settings.arguments as Map<String, dynamic>;
@@ -217,16 +219,15 @@ class MyApp extends StatelessWidget {
         return null;
       },
       routes: {
-        '/': (context) => const OnboardingScreen(),
+        '/onboarding': (context) => const OnboardingScreen(),
         '/login': (context) => const LoginScreen(),
         '/dashboard': (context) => const NavigationWrapper(),
         '/profile': (context) => const ProfileSettingsScreen(),
         '/notifications': (context) => const NotificationScreen(),
         '/manager-dash': (context) => const ManagerDashboardScreen(),
         '/admin-dash': (context) => const AdminDashboardScreen(),
-        '/team-chat': (context) => const TeamChatScreen(),
-        '/notifications': (context) => const NotificationScreen(),
-        '/notification-settings': (context) => const NotificationSettingsScreen(),
+        '/team-chat': (context) => TeamChatScreen(),
+        '/notification-settings': (context) => NotificationSettingsScreen(),
         '/report-submission': (context) => const ReportSubmissionScreen(),
         '/subscriptions': (context) => const SubscriptionScreen(),
         '/compliance': (context) => const ComplianceScreen(),

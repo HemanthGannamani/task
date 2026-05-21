@@ -5,6 +5,10 @@ const logger = require('../config/logger');
 
 const redisConnection = new Redis(process.env.REDIS_URL, {
   maxRetriesPerRequest: null,
+  retryStrategy: () => null
+});
+redisConnection.on('error', (err) => {
+  logger.warn('Worker Redis connection error. Running without Redis.');
 });
 
 /**

@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:task_management_app/services/local_storage.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:task_management_app/utils/constants.dart';
 
 class SyncService {
@@ -52,7 +53,7 @@ class SyncService {
 
   Future<bool> _pushToServer(Map<String, dynamic> item) async {
     try {
-      final token = await LocalStorage.getToken();
+      final token = await const FlutterSecureStorage().read(key: 'token');
       final headers = {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',

@@ -82,25 +82,36 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  fb_auth.ConfirmationResult? _webConfirmationResult;
+
   Future<void> sendOTP(String phone, {
     required Function(String verificationId) onCodeSent,
     required Function(String error) onError,
   }) async {
     try {
-      await _fbAuth.verifyPhoneNumber(
-        phoneNumber: phone,
-        verificationCompleted: (fb_auth.PhoneAuthCredential credential) async {
-          final userCredential = await _fbAuth.signInWithCredential(credential);
-          await userCredential.user?.getIdToken();
-        },
-        verificationFailed: (fb_auth.FirebaseAuthException e) {
-          onError(e.message ?? 'Verification failed');
-        },
-        codeSent: (String verificationId, int? resendToken) {
-          onCodeSent(verificationId);
-        },
-        codeAutoRetrievalTimeout: (String verificationId) {},
-      );
+      if (kIsWeb) {
+        _webConfirmationResult = await _fbAuth.signInWithPhoneNumber(phone);
+        onCodeSent(_webConfirmationResult!.verificationId);
+      } else {
+        await _fbAuth.verifyPhoneNumber(
+          phoneNumber: phone,
+          verificationCompleted: (fb_auth.PhoneAuthCredential credential) async {
+            try {
+              final userCredential = await _fbAuth.signInWithCredential(credential);
+              await userCredential.user?.getIdToken();
+            } catch (e) {
+              debugPrint("Auto verification failed: $e");
+            }
+          },
+          verificationFailed: (fb_auth.FirebaseAuthException e) {
+            onError(e.message ?? 'Verification failed');
+          },
+          codeSent: (String verificationId, int? resendToken) {
+            onCodeSent(verificationId);
+          },
+          codeAutoRetrievalTimeout: (String verificationId) {},
+        );
+      }
     } catch (e) {
       onError(e.toString());
     }
@@ -109,11 +120,16 @@ class AuthProvider extends ChangeNotifier {
   Future<bool> verifyAndLogin(String verificationId, String smsCode, String name, String? role) async {
     _updateState(_state.copyWith(isLoading: true));
     try {
-      fb_auth.PhoneAuthCredential credential = fb_auth.PhoneAuthProvider.credential(
-        verificationId: verificationId,
-        smsCode: smsCode,
-      );
-      final userCredential = await _fbAuth.signInWithCredential(credential);
+      fb_auth.UserCredential userCredential;
+      if (kIsWeb && _webConfirmationResult != null) {
+        userCredential = await _webConfirmationResult!.confirm(smsCode);
+      } else {
+        fb_auth.PhoneAuthCredential credential = fb_auth.PhoneAuthProvider.credential(
+          verificationId: verificationId,
+          smsCode: smsCode,
+        );
+        userCredential = await _fbAuth.signInWithCredential(credential);
+      }
       final idToken = await userCredential.user?.getIdToken();
       if (idToken == null) throw Exception("Failed to get ID Token");
 
@@ -197,6 +213,23 @@ class AuthProvider extends ChangeNotifier {
     await _storage.delete(key: 'token');
     await _fbAuth.signOut();
     _updateState(AuthState());
+  }
+
+  Future<void> refreshUser() async {
+    final token = _state.token;
+    if (token == null) return;
+    try {
+      final response = await http.get(
+        Uri.parse('$_baseUrl/me'),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        _updateState(_state.copyWith(user: data['data']));
+      }
+    } catch (e) {
+      debugPrint('RefreshUser Error: $e');
+    }
   }
 
   String get role => _state.role;

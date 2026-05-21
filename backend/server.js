@@ -75,7 +75,7 @@ app.use(cors());
 app.use(compression());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev'));
+app.use(morgan('combined', { stream: { write: message => logger.info(message.trim()) } }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // ── Rate Limiting ────────────────────────────────────────────────────────────
@@ -219,6 +219,7 @@ app.get('/health', async (req, res) => {
 
   try {
     const redis = new (require('ioredis'))(process.env.REDIS_URL);
+    redis.on('error', () => {});
     const pong = await redis.ping();
     redisStatus = pong === 'PONG' ? 'connected' : 'degraded';
     redis.disconnect();

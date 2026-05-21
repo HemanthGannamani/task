@@ -5,6 +5,10 @@ const connection = new IORedis({
   host: process.env.REDIS_HOST || 'localhost',
   port: process.env.REDIS_PORT || 6379,
   maxRetriesPerRequest: null,
+  retryStrategy: () => null
+});
+connection.on('error', (err) => {
+  console.warn('queueProvider Redis connection error. Running without Redis.');
 });
 
 const emailQueue = new Queue('emailQueue', { connection });

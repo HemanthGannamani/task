@@ -109,10 +109,17 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
       final String orderId = orderData['data']['order_id'];
       final num amount = orderData['data']['amount'];
+      final bool isMock = orderData['data']['isMock'] ?? false;
+
+      if (isMock) {
+        if (!mounted) return;
+        _showMockPaymentDialog(orderId, amount, plan['name']);
+        return;
+      }
 
       // 2. Open Razorpay Checkout
       var options = {
-        'key': 'rzp_test_placeholder_key', // Replace with real key in production
+        'key': orderData['data']['key'] ?? 'rzp_test_placeholder_key',
         'amount': amount,
         'name': 'Task Management App',
         'description': '${plan['name']} Subscription',
@@ -134,6 +141,106 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         );
       }
       setState(() => _isLoading = false);
+    }
+  }
+
+  void _showMockPaymentDialog(String orderId, num amount, String planName) {
+    setState(() => _isLoading = false);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Row(
+            children: [
+              Icon(Icons.payment, color: Colors.green),
+              SizedBox(width: 8),
+              Text('Payment Simulator'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'No Razorpay keys are configured on the backend. Simulating payment checkout.',
+                style: TextStyle(color: Colors.grey, fontSize: 13),
+              ),
+              const SizedBox(height: 16),
+              Text('Plan: $planName', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text('Amount: ₹${(amount / 100).toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text('Order ID: $orderId', style: const TextStyle(color: Colors.blueGrey, fontSize: 12)),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(content: Text('Payment cancelled.'), backgroundColor: Colors.red),
+                );
+              },
+              child: const Text('Cancel', style: TextStyle(color: Colors.red)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              onPressed: () {
+                Navigator.of(context).pop();
+                _verifyMockPayment(orderId, planName);
+              },
+              child: const Text('Simulate Success', style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Future<void> _verifyMockPayment(String orderId, String planName) async {
+    setState(() => _isLoading = true);
+    try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
+      final token = authProvider.token;
+
+      final verifyRes = await http.post(
+        Uri.parse('${AppConstants.baseUrl}/payments/razorpay/verify'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode({
+          'razorpay_order_id': orderId,
+          'razorpay_payment_id': 'mock_pay_${DateTime.now().millisecondsSinceEpoch}',
+          'razorpay_signature': 'mock_sig_123',
+          'planId': planName.toLowerCase(),
+        }),
+      );
+
+      final verifyData = jsonDecode(verifyRes.body);
+      if (verifyRes.statusCode == 200 && verifyData['success'] == true) {
+        if (!mounted) return;
+        await authProvider.refreshUser();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Payment Successful! Subscription Activated.'), backgroundColor: Colors.green),
+        );
+        Navigator.pop(context);
+      } else {
+        throw Exception(verifyData['message'] ?? 'Payment verification failed');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error: $e'), backgroundColor: Colors.red),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -159,6 +266,8 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
 
       final verifyData = jsonDecode(verifyRes.body);
       if (verifyRes.statusCode == 200 && verifyData['success'] == true) {
+        if (!mounted) return;
+        await authProvider.refreshUser();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Payment Successful! Subscription Activated.'), backgroundColor: Colors.green),

@@ -78,7 +78,7 @@ class VoiceControlOverlay extends StatelessWidget {
   Widget _buildStatusIcon(VoiceState state) {
     switch (state) {
       case VoiceState.listening:
-        return LoadingAnimationWidget.ripple(
+        return LoadingAnimationWidget.waveDots(
           color: Colors.green,
           size: 40,
         );

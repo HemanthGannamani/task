@@ -9,7 +9,7 @@ const User = sequelize.define('User', {
     primaryKey: true
   },
   phone: {
-    type: DataTypes.STRING,
+    type: DataTypes.STRING(512),
     allowNull: false,
     unique: true
   },
@@ -18,7 +18,7 @@ const User = sequelize.define('User', {
     allowNull: false
   },
   email: {
-    type: DataTypes.STRING,
+    type: DataTypes.STRING(512),
     allowNull: true
   },
   emailHash: {
@@ -101,7 +101,7 @@ const User = sequelize.define('User', {
     allowNull: true // Null for mobile users who only use Phone OTP
   },
   mfaSecret: {
-    type: DataTypes.STRING,
+    type: DataTypes.STRING(512),
     allowNull: true
   },
   mfaBackupCodes: {

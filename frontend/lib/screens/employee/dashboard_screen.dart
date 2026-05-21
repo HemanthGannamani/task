@@ -41,9 +41,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  void _checkMorningBriefing() {
+  @override
+  Widget build(BuildContext context) {
     final taskProvider = Provider.of<TaskProvider>(context);
     final engagement = Provider.of<EngagementProvider>(context);
+    final auth = Provider.of<AuthProvider>(context);
     final l10n = AppLocalizations.of(context)!;
     final user = auth.user;
 

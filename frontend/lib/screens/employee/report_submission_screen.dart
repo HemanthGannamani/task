@@ -120,7 +120,7 @@ class _ReportSubmissionScreenState extends State<ReportSubmissionScreen> {
                   final auth = Provider.of<AuthProvider>(context, listen: false);
                   PdfService.generateDwrPdf({
                     'date': DateFormat('MMM dd, yyyy').format(DateTime.now()),
-                    'userName': auth.user?.name ?? 'User',
+                    'userName': auth.user?['name'] ?? 'User',
                     'tasks': _summaryController.text,
                     'challenges': _issuesController.text,
                   });

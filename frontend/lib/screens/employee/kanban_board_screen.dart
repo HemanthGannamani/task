@@ -19,15 +19,15 @@ class KanbanBoardScreen extends StatelessWidget {
       ),
       body: Consumer<TaskProvider>(
         builder: (context, taskProvider, _) {
-          if (taskProvider.isLoading) {
+          if (taskProvider.state.isLoading) {
             return const Center(child: CircularProgressIndicator());
           }
 
-          final tasks = taskProvider.tasks;
-          final todo = tasks.where((t) => t.status == 'Not Started').toList();
-          final inProgress = tasks.where((t) => t.status == 'In Progress').toList();
-          final inReview = tasks.where((t) => t.status == 'In Review' || t.status == 'Blocked').toList();
-          final done = tasks.where((t) => t.status == 'Completed').toList();
+          final tasks = taskProvider.state.tasks;
+          final todo = tasks.where((t) => t['status'] == 'Not Started').toList();
+          final inProgress = tasks.where((t) => t['status'] == 'In Progress').toList();
+          final inReview = tasks.where((t) => t['status'] == 'In Review' || t['status'] == 'Blocked').toList();
+          final done = tasks.where((t) => t['status'] == 'Completed').toList();
 
           return SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -92,6 +92,10 @@ class KanbanBoardScreen extends StatelessWidget {
   }
 
   Widget _buildTaskCard(BuildContext context, dynamic task) {
+    final priority = task['priority'] as String? ?? 'medium';
+    final title = task['title'] as String? ?? 'Untitled Task';
+    final description = task['description'] as String?;
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
@@ -107,23 +111,23 @@ class KanbanBoardScreen extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(color: _getPriorityColor(task.priority).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
+                decoration: BoxDecoration(color: _getPriorityColor(priority).withOpacity(0.1), borderRadius: BorderRadius.circular(6)),
                 child: Text(
-                  task.priority.toUpperCase(),
-                  style: TextStyle(color: _getPriorityColor(task.priority), fontWeight: FontWeight.bold, fontSize: 10),
+                  priority.toUpperCase(),
+                  style: TextStyle(color: _getPriorityColor(priority), fontWeight: FontWeight.bold, fontSize: 10),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
           Text(
-            task.title,
+            title,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
           const SizedBox(height: 8),
-          if (task.description != null && task.description.isNotEmpty)
+          if (description != null && description.isNotEmpty)
             Text(
-              task.description,
+              description,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(color: Colors.grey[600], fontSize: 12),

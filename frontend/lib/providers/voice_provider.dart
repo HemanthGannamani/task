@@ -8,6 +8,9 @@ import 'package:task_management_app/providers/auth_provider.dart';
 import 'package:task_management_app/providers/locale_provider.dart';
 import 'package:task_management_app/providers/attendance_provider.dart';
 import 'package:geolocator/geolocator.dart';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:task_management_app/utils/constants.dart';
 
 enum VoiceState { idle, listening, processing, speaking, error }
 

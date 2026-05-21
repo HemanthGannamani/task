@@ -27,7 +27,7 @@ class PdfService {
               pw.SizedBox(height: 20),
               pw.Text('Task: ${invoice['Task']?['title'] ?? 'N/A'}'),
               pw.Text('Duration: ${invoice['durationHours']} Hours'),
-              pw.Text('Hourly Rate: $${invoice['hourlyRate']}'),
+              pw.Text('Hourly Rate: \$${invoice['hourlyRate']}'),
               pw.SizedBox(height: 20),
               pw.Row(
                 mainAxisAlignment: pw.MainAxisAlignment.end,
